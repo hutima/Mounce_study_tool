@@ -18,7 +18,8 @@ export function sanitizeSessions(value) {
       ? batch.dayKey : getUnspacedArchiveDayKey(savedAt || Date.now());
     const roundRemaining = Array.isArray(batch.roundRemaining)
       ? [...new Set(batch.roundRemaining.filter(id => pending.includes(id)))] : undefined;
-    return [key, { ids, pending, roundRemaining, groupsVersion: batch.groupsVersion === 2 ? 2 : 1, savedAt, dayKey }];
+    const cleared = Array.isArray(batch.cleared) ? [...new Set(batch.cleared.filter(id => typeof id === 'string'))].slice(0, 10000) : [];
+    return [key, { ids, pending, roundRemaining, cleared, groupsVersion: batch.groupsVersion === 2 ? 2 : 1, savedAt, dayKey }];
   }));
 }
 
@@ -26,7 +27,7 @@ export function isBatchCurrent(batch, now = Date.now()) {
   return !!batch && (batch.dayKey || getUnspacedArchiveDayKey(batch.savedAt || now)) === getUnspacedArchiveDayKey(now);
 }
 
-export function getBatch(sessions, key, cards, eligible, random = Math.random, groupKey = card => card.id, { replace = false, now = Date.now() } = {}) {
+export function getBatch(sessions, key, cards, eligible, random = Math.random, groupKey = card => card.id, { replace = false, now = Date.now(), excludeCleared = false } = {}) {
   const allowed = new Set(cards.map(card => card.id));
   const groups = new Map();
   const byId = new Map();
@@ -37,6 +38,8 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
     byId.set(card.id, card);
   }
   let batch = sessions[key];
+  const cleared = excludeCleared && isBatchCurrent(batch, now) ? (batch.cleared || []) : [];
+  const clearedIds = new Set(cleared);
   const previousGroups = new Set((batch?.ids || []).filter(id => allowed.has(id)).map(id => groupKey(byId.get(id))));
   if (replace || !isBatchCurrent(batch, now)) batch = null;
   if (batch) {
@@ -61,7 +64,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
     batch.groupsVersion = 2;
   }
   if (!batch || !batch.ids.length) {
-    const eligibleIds = new Set(cards.filter(eligible).map(card => card.id));
+    const eligibleIds = new Set(cards.filter(card => eligible(card) && !clearedIds.has(card.id)).map(card => card.id));
     const pool = [...groups.entries()].filter(([, ids]) => [...ids].some(id => eligibleIds.has(id)));
     // Sample new words first, then fill from the old batch if the eligible
     // pool is small. A word's virtual faces always travel together.
@@ -77,7 +80,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
       selected.push(...candidates.slice(0, size));
     }
     const ids = selected.flatMap(([, group]) => [...group]);
-    batch = sessions[key] = { ids, pending: ids.filter(id => eligibleIds.has(id)), groupsVersion: 2, savedAt: now, dayKey: getUnspacedArchiveDayKey(now) };
+    batch = sessions[key] = { ids, pending: ids.filter(id => eligibleIds.has(id)), groupsVersion: 2, cleared, savedAt: now, dayKey: getUnspacedArchiveDayKey(now) };
   }
   if (addedFaces || !Array.isArray(batch.roundRemaining)) {
     shufflePending(batch, random);

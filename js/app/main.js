@@ -1931,7 +1931,20 @@ function onDueHistogramToggle(key, el) {
   saveState();
 }
 
+function syncParsingRetentionControls() {
+  const parsingRetentionToggle = document.getElementById('parsingRetentionToggle');
+  if (parsingRetentionToggle) {
+    parsingRetentionToggle.style.display = isParsingFlipActive() ? 'flex' : 'none';
+    parsingRetentionToggle.setAttribute('aria-checked', runtime.parsingRetentionMode ? 'true' : 'false');
+  }
+  const parsingRetentionSwitch = document.getElementById('parsingRetentionBtn');
+  if (parsingRetentionSwitch) parsingRetentionSwitch.classList.toggle('on', !!runtime.parsingRetentionMode);
+  const parsingRetentionPick = document.getElementById('pickParsingRetentionBtn');
+  if (parsingRetentionPick) parsingRetentionPick.style.display = isParsingFlipActive() && runtime.parsingRetentionMode ? '' : 'none';
+}
+
 function syncToggleButtons() {
+  syncParsingRetentionControls();
   const flipToggle = document.getElementById('parsingFlipToggle');
   if (flipToggle) flipToggle.setAttribute('aria-checked', runtime.parsingFlipMode ? 'true' : 'false');
   const flipSwitch = document.getElementById('parsingFlipBtn');
@@ -2159,6 +2172,7 @@ function syncLayoutVisibility() {
   if (retentionShuffle) retentionShuffle.style.display = isRetentionActive() && runtime.selectedKeys.length ? '' : 'none';
   const retentionPicker = document.getElementById('pickNewRetentionBtn');
   if (retentionPicker) retentionPicker.style.display = isRetentionActive() && runtime.selectedKeys.length ? '' : 'none';
+  syncParsingRetentionControls();
   const flipToggle = document.getElementById('parsingFlipToggle');
   if (flipToggle) flipToggle.style.display = isParsingMode() ? 'flex' : 'none';
   const flipPass = document.getElementById('parsingFlipPassBtn');
@@ -3249,7 +3263,27 @@ function toggleParsingFlipMode() {
   saveState();
 }
 
-function buildParsingFlipDeck(cards) {
+function parsingRetentionKey() {
+  return JSON.stringify([runtime.morphFocusedParadigm, runtime.parsingChapter, runtime.includeOptionalForms,
+    runtime.optionalFormFilters, runtime.dimValueFilters, runtime.dimToggles, runtime.excludeKnownMorphs]);
+}
+
+function toggleParsingRetentionMode() {
+  if (!isParsingFlipActive()) return;
+  runtime.parsingRetentionMode = !runtime.parsingRetentionMode;
+  runtime.parsingFlipSession = null;
+  rebuildMorphDeckForStepMode();
+  syncToggleButtons();
+  saveState();
+}
+
+function pickParsingRetentionBatch() {
+  if (!isParsingFlipActive() || !runtime.parsingRetentionMode) return;
+  runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards(), { replace: true });
+  refreshParsingFlip();
+}
+
+function buildParsingFlipDeck(cards, options = {}) {
   const forms = new Map();
   for (const card of cards || []) {
     const key = `${card.lemma}‖${String(card.form || '').normalize('NFC')}`;
@@ -3261,6 +3295,18 @@ function buildParsingFlipDeck(cards) {
   }
   const pool = [...forms.values()];
   const ordered = shuffleArray(pool);
+  if (runtime.parsingRetentionMode) {
+    runtime.parsingRetentionSessions ||= {};
+    const batch = Retention.getBatch(runtime.parsingRetentionSessions, parsingRetentionKey(), ordered,
+      () => true, Math.random, card => card.id, { ...options, excludeCleared: true });
+    batch.cards = ordered;
+    runtime.parsingFlipSession = batch;
+    const byId = new Map(ordered.map(card => [card.id, card]));
+    const pending = batch.pending.map(id => byId.get(id)).filter(Boolean);
+    runtime.activeDeckCount = pending.length;
+    runtime.currentIdx = 0;
+    return pending;
+  }
   runtime.parsingFlipSession = { ids: ordered.map(c => c.id), pending: ordered.map(c => c.id), roundRemaining: ordered.map(c => c.id), cards: ordered };
   runtime.activeDeckCount = ordered.length;
   runtime.currentIdx = 0;
@@ -3282,8 +3328,16 @@ function refreshParsingFlip() {
 
 function parsingFlipMark(outcome) {
   if (!isParsingFlipActive()) return false;
+  if (runtime.parsingRetentionMode && !Retention.isBatchCurrent(runtime.parsingFlipSession)) {
+    runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards());
+    refreshParsingFlip();
+    return true;
+  }
   const session = runtime.parsingFlipSession;
   if (!session || !runtime.deck.length) return true;
+  if (runtime.parsingRetentionMode && outcome === 'easy') {
+    session.cleared = [...new Set([...(session.cleared || []), session.pending[0]])];
+  }
   // Easy clears this run; Hard, Uncertain, and neutral Pass rotate the queue.
   Retention.rateBatch(session, outcome);
   refreshParsingFlip();
@@ -3307,6 +3361,7 @@ function shuffleParsingFlip(randomize = true) {
 
 function restartParsingFlip() {
   if (!isParsingFlipActive()) return;
+  if (runtime.parsingRetentionMode) return pickParsingRetentionBatch();
   runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards());
   refreshParsingFlip();
 }
@@ -3317,7 +3372,7 @@ function renderParsingFlipProgress() {
   const done = total - runtime.deck.length;
   const pct = total ? Math.round(100 * done / total) : 0;
   const text = document.getElementById('progressText');
-  if (text) text.textContent = `Recognition · ${done} / ${total} forms cleared this session`;
+  if (text) text.textContent = `${runtime.parsingRetentionMode ? 'Retention' : 'Recognition'} · ${done} / ${total} forms cleared${runtime.parsingRetentionMode ? ' in this batch' : ' this session'}`;
   const fill = document.getElementById('progressFill');
   if (fill) fill.style.width = `${pct}%`;
   const percent = document.getElementById('progressPercent');
@@ -3449,6 +3504,12 @@ function pickNewRetentionBatch() {
 }
 
 function maybeRefreshRetentionDay() {
+  if (isParsingFlipActive() && runtime.parsingRetentionMode && runtime.parsingFlipSession
+    && !Retention.isBatchCurrent(runtime.parsingFlipSession)) {
+    runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards());
+    refreshParsingFlip();
+    return true;
+  }
   if (!isRetentionActive() || !runtime.selectedKeys.length) return false;
   const batch = runtime.retentionSessions[getDeckStateKey()];
   if (!batch || Retention.isBatchCurrent(batch)) return false;
@@ -4367,7 +4428,7 @@ installKeyboardShortcuts({
 // ═══════════════════════════════════════════════════════
 const GLOBAL_CLICK_HANDLERS = {
   toggleRetentionMode, nextRetentionBatch, pickNewRetentionBatch, shuffleRetentionCards,
-  toggleParsingFlipMode, parsingFlipMark, restartParsingFlip,
+  toggleParsingFlipMode, parsingFlipMark, restartParsingFlip, toggleParsingRetentionMode, pickParsingRetentionBatch,
   flipCard, navigate, markCard, handleNavNext, answerMorphologyChoice,
   revealMorphologyAnswer, rateMorphologySelfCheck, passMorphologyChoice,
   answerMorphologyStep, skipMorphologyStep, giveUpMorphologyStep, undoMorphologyStep, answerParsingReverseChoice,

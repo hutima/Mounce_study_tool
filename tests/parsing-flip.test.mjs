@@ -192,3 +192,78 @@ test('recognition shuffles at creation with normal Shuffle off and on every retr
   assert.notDeepEqual(Array.from(runtime.deck, c => c.id), before);
   assert.deepEqual([...runtime.parsingFlipSession.pending].sort(), [...before].sort());
 });
+
+
+test('parsing retention saves 20-form batches, cleared forms, and independent root/filter progress without grades', () => {
+  const { ctx, runtime } = flow();
+  runtime.parsingRetentionMode = true;
+  runtime.parsingRetentionSessions = {};
+  runtime.parsingChapter = 36;
+  // Synthetic forms exercise the queue independently of course-specific root sizes.
+  const forms = Array.from({ length: 65 }, (_, i) => ({ id: `form-${i}`, lemma: 'root', form: `greek-${i}`, answer: 'present active first singular' }));
+  ctx.buildFilteredFocusedParadigmCards = () => forms;
+  runtime.deck = ctx.buildParsingFlipDeck(forms);
+  assert.equal(runtime.deck.length, 20);
+  const first = Array.from(runtime.deck, c => c.id);
+  const stats = JSON.stringify([runtime.paradigmStepStats, runtime.globalWordProgress, runtime.globalWordMarks, runtime.appGamification]);
+  ctx.parsingFlipMark('easy');
+  const remaining = Array.from(runtime.deck, c => c.id);
+  runtime.parsingRetentionSessions = Retention.sanitizeSessions(JSON.parse(JSON.stringify(runtime.parsingRetentionSessions)));
+  runtime.parsingFlipSession = null;
+  runtime.deck = ctx.buildParsingFlipDeck(forms);
+  assert.deepEqual(Array.from(runtime.deck, c => c.id), remaining);
+  while (runtime.deck.length) ctx.parsingFlipMark('easy');
+  runtime.deck = ctx.buildParsingFlipDeck(forms);
+  assert.equal(runtime.deck.length, 0);
+  ctx.pickParsingRetentionBatch();
+  assert.equal(runtime.deck.length, 20);
+  assert.ok(runtime.deck.every(c => !first.includes(c.id)));
+  const second = Array.from(runtime.deck, c => c.id);
+  runtime.morphFocusedParadigm = 'another root';
+  runtime.deck = ctx.buildParsingFlipDeck(forms);
+  runtime.morphFocusedParadigm = 'λύω';
+  runtime.deck = ctx.buildParsingFlipDeck(forms);
+  assert.deepEqual(Array.from(runtime.deck, c => c.id), second);
+  runtime.parsingFlipSession.dayKey = '2000-01-01';
+  runtime.deck = ctx.buildParsingFlipDeck(forms);
+  assert.equal(runtime.deck.length, 20);
+  assert.deepEqual(runtime.parsingFlipSession.cleared, []);
+  assert.equal(JSON.stringify([runtime.paradigmStepStats, runtime.globalWordProgress, runtime.globalWordMarks, runtime.appGamification]), stats);
+});
+
+test('normal and inferred parsing options shuffle with aligned display labels', () => {
+  const math = Object.create(Math); math.random = () => 0.5;
+  const context = vm.createContext({ Math: math });
+  const source = readFileSync(new URL('../js/domain/grammar/morph_steps.js', import.meta.url), 'utf8').replaceAll('export ', '');
+  vm.runInContext(source, context);
+  const canonical = ['nominative', 'genitive', 'dative', 'accusative', 'vocative'];
+  const steps = context.buildMorphSteps({ kind: 'morph', lemma: 'λόγος', parsedAnswer: 'nominative singular masculine' }, { case: canonical }, { maxChapter: 36 });
+  const step = steps.find(s => s.key === 'case');
+  assert.ok(step);
+  assert.notDeepEqual(Array.from(step.choices), canonical);
+  assert.equal(step.displayChoices[step.choices.indexOf(step.correct)], step.displayCorrect);
+  assert.deepEqual([...step.choices].sort(), [...canonical].sort());
+  const inferred = context.buildInferredStep('case', { case: canonical });
+  assert.notDeepEqual(Array.from(inferred.choices), canonical);
+  assert.equal(inferred.choices.length, inferred.displayChoices.length);
+});
+
+
+test('parsing retention controls only appear with flip cards active', () => {
+  const { ctx, runtime, elements } = flow();
+  const switchEl = ctx.document.getElementById('parsingRetentionBtn');
+  switchEl.classList = { toggle() {} };
+  const toggle = ctx.document.getElementById('parsingRetentionToggle');
+  toggle.setAttribute = () => {};
+  vm.runInContext(main.slice(main.indexOf('function syncParsingRetentionControls()'), main.indexOf('function syncToggleButtons()')), ctx);
+  for (const [mode, flip, lookup, visible] of [
+    ['parsing', false, false, false], ['parsing', true, false, true],
+    ['parsing', true, true, false], ['vocab', true, false, false]
+  ]) {
+    runtime.studyMode = mode; runtime.parsingFlipMode = flip; runtime.parsingLookup = lookup;
+    runtime.parsingRetentionMode = true;
+    ctx.syncParsingRetentionControls();
+    assert.equal(elements.get('parsingRetentionToggle').style.display, visible ? 'flex' : 'none');
+    assert.equal(elements.get('pickParsingRetentionBtn').style.display, visible ? '' : 'none');
+  }
+});

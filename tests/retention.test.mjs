@@ -69,6 +69,7 @@ function loadRetentionFlow(spacedRepetition, deckCards = cards) {
   };
   const context = vm.createContext({
     runtime, Retention,
+    isParsingFlipActive: () => false,
     shuffleArray: cards => [...cards].reverse(),
     maybeAutoResetUnspacedArchives() {}, noteUnspacedArchiveActivity() {},
     progressCardId, getVariantCycleInfo: () => null,
