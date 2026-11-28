@@ -2512,7 +2512,7 @@ function noteUnspacedArchiveActivity() {
 // deck's optional reset is off. Morph marks are untouched. Returns true if anything was
 // cleared so callers can rebuild the active deck.
 function maybeAutoResetUnspacedArchives() {
-  if (!runtime.unspacedAutoResetEnabled && !runtime.retentionMode) return false;
+  if (!runtime.unspacedAutoResetEnabled) return false;
   const todayKey = getUnspacedArchiveDayKey();
   const lastKey = runtime.lastUnspacedArchiveDayKey || '';
   if (!lastKey) {
@@ -3398,10 +3398,9 @@ function isRetentionActive() {
 }
 
 function retentionBatch(options) {
-  maybeAutoResetUnspacedArchives();
   const key = getDeckStateKey();
   return Retention.getBatch(runtime.retentionSessions, key, runtime.originalDeck,
-    card => runtime.spacedRepetition ? isCardDue(card) : runtime.marks[card.id] !== 'known',
+    () => true,
     Math.random, card => progressCardId(card.id), options);
 }
 
@@ -3449,7 +3448,7 @@ function retentionCounts(batch) {
 
 function buildRetentionDeck() {
   const batch = retentionBatch();
-  syncRetentionVariantBatch(batch);
+  // Retention queues are independent of normal-deck due dates and marks.
   const byId = new Map(runtime.originalDeck.map(card => [card.id, card]));
   const cards = batch.pending.map(id => byId.get(id)).filter(Boolean);
   runtime.activeDeckCount = cards.length;
@@ -3559,7 +3558,7 @@ function renderRetentionComplete(area) {
   const counts = retentionCounts(batch);
   area.innerHTML = batch.ids.length
     ? `<div class="empty-state"><div class="big">✓</div><strong>Batch complete · ${counts.total} base cards</strong><p>${counts.virtual} virtual cards included. Good stopping point. Your progress is saved.</p><button class="ctrl-btn" type="button" onclick="nextRetentionBatch()">Review next 20 →</button></div>`
-    : '<div class="empty-state"><div class="big">✓</div><strong>No eligible cards right now</strong><p>All cards in this selection are scheduled for later or already confirmed.</p><button class="ctrl-btn" type="button" onclick="nextRetentionBatch()">Check again</button></div>';
+    : '<div class="empty-state"><div class="big">✓</div><strong>No eligible cards right now</strong><p>All items in this selection were passed within the last five days.</p><button class="ctrl-btn" type="button" onclick="nextRetentionBatch()">Check again</button></div>';
   return true;
 }
 
@@ -3591,7 +3590,7 @@ function renderRetentionReview() {
   const sort = document.getElementById('reviewSortRow');
   if (sort) sort.innerHTML = '';
   const list = document.getElementById('reviewList');
-  if (list) list.innerHTML = '<p>20 random eligible base cards at a time, plus all their enabled virtual cards. Virtual cards do not use the 20-card allowance. Each word stays in this batch until its forms clear their shared review round. Hard and Uncertain repeat; Skip keeps the card in the batch. Pick new 20 at any time to reshuffle eligible words; recorded reviews are kept. Batches reset daily at 5 AM local time. You can stop and resume within the day.</p>';
+  if (list) list.innerHTML = '<p>20 random eligible base cards at a time, plus all their enabled virtual cards. Virtual cards do not use the 20-card allowance. Each word stays in this batch until its forms clear their shared review round. Hard and Uncertain repeat; Skip keeps the card in the batch. Pick new 20 at any time to reshuffle eligible words; recorded reviews are kept. Passed items rest for five days. You can stop and resume within the day.</p>';
   return true;
 }
 

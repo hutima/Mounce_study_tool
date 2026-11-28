@@ -95,7 +95,7 @@ Deck controls (Advanced review settings panel)
 - Hard review — drill only vocab you've missed more than 10 times
   and that's still under 40% confidence.
 - Daily archive reset — auto-clear archived (Easy) cards once a day
-  around 5 AM local time so unspaced decks start fresh.
+  around the next day (passed items rest for five days) so unspaced decks start fresh.
 - Split vocab/grammar selection — keep separate chapter selections
   for vocab and grammar modes. Hidden in parsing mode (parsing owns
   its own chapter via the parsing chapter dropdown).
@@ -278,4 +278,6 @@ Parsing flip cards: optional, off by default. A focused root produces recognitio
 
 Retention and parsing recognition shuffle individual forms at the start and after each retry round, independently of the normal deck Shuffle setting. Retention also provides Shuffle cards, keeping the same batch and recorded grades.
 
-When Parsing flip cards is on, an optional Retention · 20 parsing forms setting becomes visible. It saves independent 20-form batches and Easy-cleared forms per root/chapter/filter selection until 5 AM local time. Pick new 20 forms is available anytime. Practice tracking does not affect proficiency, XP, or SRS. Normal parsing answer choices are shuffled per question, including inferred follow-up steps.
+When Parsing flip cards is on, an optional Retention · 20 parsing forms setting becomes visible. It saves independent 20-form batches and Easy-cleared forms per root/chapter/filter selection until the next day (passed items rest for five days). Pick new 20 forms is available anytime. Practice tracking does not affect proficiency, XP, or SRS. Normal parsing answer choices are shuffled per question, including inferred follow-up steps.
+
+Retention uses an independent rolling five-day pass history across selections within each direction. Normal SRS due dates and active/known marks do not affect sampling. New batches are uniformly random from not-recently-passed items; fewer than 20 is valid when the remaining pool is small. This also applies to parsing flip retention.
