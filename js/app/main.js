@@ -1931,7 +1931,20 @@ function onDueHistogramToggle(key, el) {
   saveState();
 }
 
+function syncParsingRetentionControls() {
+  const parsingRetentionToggle = document.getElementById('parsingRetentionToggle');
+  if (parsingRetentionToggle) {
+    parsingRetentionToggle.style.display = isParsingFlipActive() ? 'flex' : 'none';
+    parsingRetentionToggle.setAttribute('aria-checked', runtime.parsingRetentionMode ? 'true' : 'false');
+  }
+  const parsingRetentionSwitch = document.getElementById('parsingRetentionBtn');
+  if (parsingRetentionSwitch) parsingRetentionSwitch.classList.toggle('on', !!runtime.parsingRetentionMode);
+  const parsingRetentionPick = document.getElementById('pickParsingRetentionBtn');
+  if (parsingRetentionPick) parsingRetentionPick.style.display = isParsingFlipActive() && runtime.parsingRetentionMode ? '' : 'none';
+}
+
 function syncToggleButtons() {
+  syncParsingRetentionControls();
   const flipToggle = document.getElementById('parsingFlipToggle');
   if (flipToggle) flipToggle.setAttribute('aria-checked', runtime.parsingFlipMode ? 'true' : 'false');
   const flipSwitch = document.getElementById('parsingFlipBtn');
@@ -2155,8 +2168,11 @@ function syncToggleButtons() {
 
 function syncLayoutVisibility() {
   const flipActive = isParsingFlipActive();
+  const retentionShuffle = document.getElementById('shuffleRetentionBtn');
+  if (retentionShuffle) retentionShuffle.style.display = isRetentionActive() && runtime.selectedKeys.length ? '' : 'none';
   const retentionPicker = document.getElementById('pickNewRetentionBtn');
   if (retentionPicker) retentionPicker.style.display = isRetentionActive() && runtime.selectedKeys.length ? '' : 'none';
+  syncParsingRetentionControls();
   const flipToggle = document.getElementById('parsingFlipToggle');
   if (flipToggle) flipToggle.style.display = isParsingMode() ? 'flex' : 'none';
   const flipPass = document.getElementById('parsingFlipPassBtn');
@@ -2496,7 +2512,7 @@ function noteUnspacedArchiveActivity() {
 // deck's optional reset is off. Morph marks are untouched. Returns true if anything was
 // cleared so callers can rebuild the active deck.
 function maybeAutoResetUnspacedArchives() {
-  if (!runtime.unspacedAutoResetEnabled && !runtime.retentionMode) return false;
+  if (!runtime.unspacedAutoResetEnabled) return false;
   const todayKey = getUnspacedArchiveDayKey();
   const lastKey = runtime.lastUnspacedArchiveDayKey || '';
   if (!lastKey) {
@@ -3247,7 +3263,27 @@ function toggleParsingFlipMode() {
   saveState();
 }
 
-function buildParsingFlipDeck(cards) {
+function parsingRetentionKey() {
+  return JSON.stringify([runtime.morphFocusedParadigm, runtime.parsingChapter, runtime.includeOptionalForms,
+    runtime.optionalFormFilters, runtime.dimValueFilters, runtime.dimToggles, runtime.excludeKnownMorphs]);
+}
+
+function toggleParsingRetentionMode() {
+  if (!isParsingFlipActive()) return;
+  runtime.parsingRetentionMode = !runtime.parsingRetentionMode;
+  runtime.parsingFlipSession = null;
+  rebuildMorphDeckForStepMode();
+  syncToggleButtons();
+  saveState();
+}
+
+function pickParsingRetentionBatch() {
+  if (!isParsingFlipActive() || !runtime.parsingRetentionMode) return;
+  runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards(), { replace: true });
+  refreshParsingFlip();
+}
+
+function buildParsingFlipDeck(cards, options = {}) {
   const forms = new Map();
   for (const card of cards || []) {
     const key = `${card.lemma}‖${String(card.form || '').normalize('NFC')}`;
@@ -3258,8 +3294,20 @@ function buildParsingFlipDeck(cards) {
     }
   }
   const pool = [...forms.values()];
-  const ordered = runtime.shuffled ? shuffleArray(pool) : pool;
-  runtime.parsingFlipSession = { ids: ordered.map(c => c.id), pending: ordered.map(c => c.id), cards: ordered };
+  const ordered = shuffleArray(pool);
+  if (runtime.parsingRetentionMode) {
+    runtime.parsingRetentionSessions ||= {};
+    const batch = Retention.getBatch(runtime.parsingRetentionSessions, parsingRetentionKey(), ordered,
+      () => true, Math.random, card => card.id, { ...options, excludeCleared: true });
+    batch.cards = ordered;
+    runtime.parsingFlipSession = batch;
+    const byId = new Map(ordered.map(card => [card.id, card]));
+    const pending = batch.pending.map(id => byId.get(id)).filter(Boolean);
+    runtime.activeDeckCount = pending.length;
+    runtime.currentIdx = 0;
+    return pending;
+  }
+  runtime.parsingFlipSession = { ids: ordered.map(c => c.id), pending: ordered.map(c => c.id), roundRemaining: ordered.map(c => c.id), cards: ordered };
   runtime.activeDeckCount = ordered.length;
   runtime.currentIdx = 0;
   return ordered;
@@ -3280,8 +3328,16 @@ function refreshParsingFlip() {
 
 function parsingFlipMark(outcome) {
   if (!isParsingFlipActive()) return false;
+  if (runtime.parsingRetentionMode && !Retention.isBatchCurrent(runtime.parsingFlipSession)) {
+    runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards());
+    refreshParsingFlip();
+    return true;
+  }
   const session = runtime.parsingFlipSession;
   if (!session || !runtime.deck.length) return true;
+  if (runtime.parsingRetentionMode && outcome === 'easy') {
+    session.cleared = [...new Set([...(session.cleared || []), session.pending[0]])];
+  }
   // Easy clears this run; Hard, Uncertain, and neutral Pass rotate the queue.
   Retention.rateBatch(session, outcome);
   refreshParsingFlip();
@@ -3299,11 +3355,13 @@ function shuffleParsingFlip(randomize = true) {
   const session = runtime.parsingFlipSession;
   const remaining = new Set(session.pending);
   session.pending = randomize ? shuffleArray([...session.pending]) : session.ids.filter(id => remaining.has(id));
+  session.roundRemaining = [...session.pending];
   refreshParsingFlip();
 }
 
 function restartParsingFlip() {
   if (!isParsingFlipActive()) return;
+  if (runtime.parsingRetentionMode) return pickParsingRetentionBatch();
   runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards());
   refreshParsingFlip();
 }
@@ -3314,7 +3372,7 @@ function renderParsingFlipProgress() {
   const done = total - runtime.deck.length;
   const pct = total ? Math.round(100 * done / total) : 0;
   const text = document.getElementById('progressText');
-  if (text) text.textContent = `Recognition · ${done} / ${total} forms cleared this session`;
+  if (text) text.textContent = `${runtime.parsingRetentionMode ? 'Retention' : 'Recognition'} · ${done} / ${total} forms cleared${runtime.parsingRetentionMode ? ' in this batch' : ' this session'}`;
   const fill = document.getElementById('progressFill');
   if (fill) fill.style.width = `${pct}%`;
   const percent = document.getElementById('progressPercent');
@@ -3340,10 +3398,9 @@ function isRetentionActive() {
 }
 
 function retentionBatch(options) {
-  maybeAutoResetUnspacedArchives();
   const key = getDeckStateKey();
   return Retention.getBatch(runtime.retentionSessions, key, runtime.originalDeck,
-    card => runtime.spacedRepetition ? isCardDue(card) : runtime.marks[card.id] !== 'known',
+    () => true,
     Math.random, card => progressCardId(card.id), options);
 }
 
@@ -3391,7 +3448,7 @@ function retentionCounts(batch) {
 
 function buildRetentionDeck() {
   const batch = retentionBatch();
-  syncRetentionVariantBatch(batch);
+  // Retention queues are independent of normal-deck due dates and marks.
   const byId = new Map(runtime.originalDeck.map(card => [card.id, card]));
   const cards = batch.pending.map(id => byId.get(id)).filter(Boolean);
   runtime.activeDeckCount = cards.length;
@@ -3431,6 +3488,14 @@ function nextRetentionBatch() {
   pickNewRetentionBatch();
 }
 
+function shuffleRetentionCards() {
+  if (!isRetentionActive()) return;
+  const batch = retentionBatch();
+  batch.pending = shuffleArray([...batch.pending]);
+  batch.roundRemaining = [...batch.pending];
+  refreshRetention();
+}
+
 function pickNewRetentionBatch() {
   if (!isRetentionActive() || !runtime.selectedKeys.length) return;
   retentionBatch({ replace: true });
@@ -3438,6 +3503,12 @@ function pickNewRetentionBatch() {
 }
 
 function maybeRefreshRetentionDay() {
+  if (isParsingFlipActive() && runtime.parsingRetentionMode && runtime.parsingFlipSession
+    && !Retention.isBatchCurrent(runtime.parsingFlipSession)) {
+    runtime.deck = buildParsingFlipDeck(buildFilteredFocusedParadigmCards());
+    refreshParsingFlip();
+    return true;
+  }
   if (!isRetentionActive() || !runtime.selectedKeys.length) return false;
   const batch = runtime.retentionSessions[getDeckStateKey()];
   if (!batch || Retention.isBatchCurrent(batch)) return false;
@@ -3487,7 +3558,7 @@ function renderRetentionComplete(area) {
   const counts = retentionCounts(batch);
   area.innerHTML = batch.ids.length
     ? `<div class="empty-state"><div class="big">✓</div><strong>Batch complete · ${counts.total} base cards</strong><p>${counts.virtual} virtual cards included. Good stopping point. Your progress is saved.</p><button class="ctrl-btn" type="button" onclick="nextRetentionBatch()">Review next 20 →</button></div>`
-    : '<div class="empty-state"><div class="big">✓</div><strong>No eligible cards right now</strong><p>All cards in this selection are scheduled for later or already confirmed.</p><button class="ctrl-btn" type="button" onclick="nextRetentionBatch()">Check again</button></div>';
+    : '<div class="empty-state"><div class="big">✓</div><strong>No eligible cards right now</strong><p>All items in this selection were passed within the last five days.</p><button class="ctrl-btn" type="button" onclick="nextRetentionBatch()">Check again</button></div>';
   return true;
 }
 
@@ -3519,7 +3590,7 @@ function renderRetentionReview() {
   const sort = document.getElementById('reviewSortRow');
   if (sort) sort.innerHTML = '';
   const list = document.getElementById('reviewList');
-  if (list) list.innerHTML = '<p>20 random eligible base cards at a time, plus all their enabled virtual cards. Virtual cards do not use the 20-card allowance. Each word stays in this batch until its forms clear their shared review round. Hard and Uncertain repeat; Skip keeps the card in the batch. Pick new 20 at any time to reshuffle eligible words; recorded reviews are kept. Batches reset daily at 5 AM local time. You can stop and resume within the day.</p>';
+  if (list) list.innerHTML = '<p>20 random eligible base cards at a time, plus all their enabled virtual cards. Virtual cards do not use the 20-card allowance. Each word stays in this batch until its forms clear their shared review round. Hard and Uncertain repeat; Skip keeps the card in the batch. Pick new 20 at any time to reshuffle eligible words; recorded reviews are kept. Passed items rest for five days. You can stop and resume within the day.</p>';
   return true;
 }
 
@@ -4355,8 +4426,8 @@ installKeyboardShortcuts({
 //  leave the page rendered-but-unclickable.
 // ═══════════════════════════════════════════════════════
 const GLOBAL_CLICK_HANDLERS = {
-  toggleRetentionMode, nextRetentionBatch, pickNewRetentionBatch,
-  toggleParsingFlipMode, parsingFlipMark, restartParsingFlip,
+  toggleRetentionMode, nextRetentionBatch, pickNewRetentionBatch, shuffleRetentionCards,
+  toggleParsingFlipMode, parsingFlipMark, restartParsingFlip, toggleParsingRetentionMode, pickParsingRetentionBatch,
   flipCard, navigate, markCard, handleNavNext, answerMorphologyChoice,
   revealMorphologyAnswer, rateMorphologySelfCheck, passMorphologyChoice,
   answerMorphologyStep, skipMorphologyStep, giveUpMorphologyStep, undoMorphologyStep, answerParsingReverseChoice,

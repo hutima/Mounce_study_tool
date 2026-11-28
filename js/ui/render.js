@@ -647,8 +647,8 @@ function renderParsingFlipCard(area) {
   if (!card) {
     const hadForms = !!runtime.parsingFlipSession?.ids.length;
     area.innerHTML = hadForms
-      ? '<div class="empty-state"><div class="big">✓</div><strong>Recognition deck complete</strong><p>All forms cleared for this session.</p><button class="ctrl-btn" type="button" onclick="restartParsingFlip()">Review these forms again</button></div>'
-      : '<div class="empty-state"><strong>No forms match these settings</strong><p>Choose a root or adjust the chapter and parsing variant filters.</p></div>';
+      ? `<div class="empty-state"><div class="big">✓</div><strong>${runtime.parsingRetentionMode ? 'Retention batch complete' : 'Recognition deck complete'}</strong><p>${runtime.parsingRetentionMode ? 'Easy-cleared forms rest for five days.' : 'All forms cleared for this session.'}</p><button class="ctrl-btn" type="button" onclick="restartParsingFlip()">${runtime.parsingRetentionMode ? 'Pick 20 more' : 'Review these forms again'}</button></div>`
+      : `<div class="empty-state"><strong>${runtime.parsingRetentionMode ? 'No eligible forms left in this selection' : 'No forms match these settings'}</strong><p>${runtime.parsingRetentionMode ? 'Choose another root or return after the 5 AM daily reset.' : 'Choose a root or adjust the chapter and parsing variant filters.'}</p></div>`;
     const marks = document.getElementById('markRow');
     if (marks) marks.style.display = 'none';
     renderProgress();

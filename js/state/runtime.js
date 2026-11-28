@@ -115,6 +115,8 @@ export const runtime = {
   // paradigm — the student picks the form that matches. Off by default;
   // the forward dimensional walk stays the parsing baseline.
   parsingReverse: false,
+  parsingRetentionMode: false, // saved recognition-only 20-form batches
+  parsingRetentionSessions: {},
   parsingFlipMode: false, // recognition-only flip cards; opt-in
   parsingFlipSession: null, // transient queue, never part of proficiency stats
   // Ephemeral per-card cache for the reverse drill so the MC options stay

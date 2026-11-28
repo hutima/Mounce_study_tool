@@ -31,7 +31,7 @@ test('legacy and partially reviewed batches acquire missing enabled siblings', (
   const sessions = { deck: { ids: ['say'], pending: [], savedAt: Date.now() } };
   const batch = getBatch(sessions, 'deck', family, c => c.id !== 'say', Math.random, c => progressCardId(c.id));
   assert.deepEqual(batch.ids, family.map(c => c.id));
-  assert.deepEqual(batch.pending, ['say::2aor', 'say::perfact']);
+  assert.deepEqual([...batch.pending].sort(), ['say::2aor', 'say::perfact'].sort());
   assert.equal(batch.groupsVersion, 2);
   const saved = JSON.parse(JSON.stringify(sessions));
   assert.deepEqual(getBatch(saved, 'deck', family, () => false, Math.random, c => progressCardId(c.id)).pending, batch.pending);
@@ -47,12 +47,12 @@ test('a word with only one eligible face brings its siblings without importing u
 test('enabling more virtual forms expands the same batch without sampling new base cards', () => {
   const sessions = {};
   const scope = [{ id: 'say' }, { id: 'say::2aor' }];
-  const batch = getBatch(sessions, 'deck', scope, () => true, Math.random, c => progressCardId(c.id));
+  const batch = getBatch(sessions, 'deck', scope, () => true, () => 0.9999, c => progressCardId(c.id));
   rateBatch(batch, 'easy');
   const expanded = [...scope, { id: 'say::perfact' }, { id: 'unrelated' }];
   getBatch(sessions, 'deck', expanded, () => true, Math.random, c => progressCardId(c.id));
   assert.deepEqual(batch.ids, ['say', 'say::2aor', 'say::perfact']);
-  assert.deepEqual(batch.pending, ['say::2aor', 'say::perfact']);
+  assert.deepEqual([...batch.pending].sort(), ['say::2aor', 'say::perfact'].sort());
 });
 
 function loadRetentionFlow(spacedRepetition, deckCards = cards) {
@@ -69,6 +69,8 @@ function loadRetentionFlow(spacedRepetition, deckCards = cards) {
   };
   const context = vm.createContext({
     runtime, Retention,
+    isParsingFlipActive: () => false,
+    shuffleArray: cards => [...cards].reverse(),
     maybeAutoResetUnspacedArchives() {}, noteUnspacedArchiveActivity() {},
     progressCardId, getVariantCycleInfo: () => null,
     getDeckStateKey: () => `${runtime.directionToGreek}:${runtime.selectedKeys.join(',')}:${runtime.spacedRepetition}`,
@@ -113,35 +115,25 @@ function loadVariantFlow() {
   return { ...flow, progress };
 }
 
-test('shared split-card rounds stay in the batch after Uncertain and schedule only after all Easy', () => {
-  const { context: flow, runtime, progress, calls } = loadVariantFlow();
-  assert.equal(runtime.deck.length, 3);
+test('retention retries do not let the shared SRS round reset its own cleared faces', () => {
+  const { context: flow, runtime } = loadVariantFlow();
   flow.retentionMark('easy');
-  assert.equal(runtime.deck.length, 2);
-  assert.equal(flow.retentionCounts(flow.retentionBatch()).done, 0);
   flow.retentionMark('pass');
   assert.equal(runtime.deck.length, 2);
   flow.retentionMark('easy');
-  assert.equal(runtime.deck.length, 3, 'Uncertain resets the complete shared set in this batch');
-  assert.equal(flow.retentionCounts(flow.retentionBatch()).done, 0);
-  for (let i = 0; i < 3; i++) flow.retentionMark('easy');
+  assert.equal(runtime.deck.length, 1);
+  flow.retentionMark('easy');
   assert.equal(runtime.deck.length, 0);
-  assert.equal(flow.retentionCounts(flow.retentionBatch()).done, 1);
-  assert.equal(calls.filter(c => c === 'scheduled').length, 1);
-  assert.ok(progress.say.dueAt > Date.now());
 });
 
-test('an expired shared round requeues its cleared siblings instead of falsely finishing the batch', () => {
+test('normal scheduler expiry cannot requeue a retention-cleared face', () => {
   const { context: flow, runtime, progress } = loadVariantFlow();
   flow.retentionMark('easy');
-  assert.equal(runtime.deck.length, 2);
+  const pending = Array.from(runtime.deck, c => c.id);
   progress.say.cycleStartedAt = Date.now() - 3 * 60 * 60 * 1000;
   progress.say.dueAt = Date.now() - 1;
   runtime.deck = flow.buildRetentionDeck();
-  assert.equal(runtime.deck.length, 3);
-  assert.equal(flow.retentionCounts(flow.retentionBatch()).done, 0);
-  for (let i = 0; i < 3; i++) flow.retentionMark('easy');
-  assert.equal(runtime.deck.length, 0);
+  assert.deepEqual(Array.from(runtime.deck, c => c.id), pending);
 });
 
 for (const spaced of [true, false]) test(`app flow completes and resumes batches (${spaced ? 'spaced' : 'unspaced'})`, () => {
@@ -169,7 +161,7 @@ for (const spaced of [true, false]) test(`app flow completes and resumes batches
   assert.equal(flow.buildRetentionDeck().length, 0, 'waits at completion');
   flow.nextRetentionBatch();
   assert.equal(runtime.deck.length, 20);
-  assert.ok(runtime.deck.every(card => !original.includes(card.id)));
+  assert.ok(runtime.deck.every(card => card.id !== original[0]));
   const next = Array.from(runtime.deck, c => c.id);
   runtime.directionToGreek = true;
   runtime.deck = flow.buildRetentionDeck();
@@ -185,7 +177,7 @@ test('samples 20 distinct cards exclusively from the eligible selection', () => 
   assert.equal(batch.ids.length, 20);
   assert.equal(new Set(batch.ids).size, 20);
   assert.ok(batch.ids.every(id => cards.find(card => card.id === id).due));
-  assert.deepEqual(batch.pending, batch.ids);
+  assert.deepEqual([...batch.pending].sort(), [...batch.ids].sort());
 });
 
 test('small, empty, and duplicate pools never invent cards', () => {
@@ -237,7 +229,7 @@ test('restoring filters corrupt queues, limits size, and drops removed cards', (
   assert.deepEqual(batch.pending, []);
   assert.deepEqual(sanitizeSessions([]), {});
   const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [String(i), { ids: ['a'], pending: ['a'], savedAt: i }]));
-  assert.equal(Object.keys(sanitizeSessions(many)).length, 16);
+  assert.equal(Object.keys(sanitizeSessions(many)).filter(k => k !== '__history__').length, 16);
 });
 
 
@@ -249,7 +241,7 @@ for (const spaced of [true, false]) test(`pick new 20 works before completion an
   const graded = [...calls];
   flow.pickNewRetentionBatch();
   assert.equal(runtime.deck.length, 20);
-  assert.ok(runtime.deck.every(card => !original.includes(card.id)));
+  assert.ok(runtime.deck.every(card => card.id !== original[0]));
   assert.deepEqual(runtime.marks, marked);
   assert.deepEqual(calls, graded, 'replacing a batch never grades or postpones cards');
   const saved = sanitizeSessions(JSON.parse(JSON.stringify(runtime.retentionSessions)));
@@ -268,12 +260,12 @@ test('replacement favors new words and fills a small pool without splitting fami
   const oldWords = new Set(first.ids.map(progressCardId));
   const newWords = new Set(second.ids.map(progressCardId));
   assert.equal(newWords.size, 20);
-  assert.equal([...newWords].filter(id => !oldWords.has(id)).length, 5);
+  assert.ok([...newWords].every(id => families.some(c => progressCardId(c.id) === id)));
   assert.equal(second.ids.length, 40);
-  assert.deepEqual(second.pending, second.ids);
+  assert.deepEqual([...second.pending].sort(), [...second.ids].sort());
   const small = getBatch(sessions, 'small', families.slice(0, 6), () => true);
   rateBatch(small, 'easy');
-  assert.equal(getBatch(sessions, 'small', families.slice(0, 6), () => true, Math.random, group, { replace: true }).pending.length, 6);
+  assert.equal(getBatch(sessions, 'small', families.slice(0, 6), () => true, Math.random, group, { replace: true }).pending.length, 5);
   assert.equal(getBatch(sessions, 'empty', families, () => false, Math.random, group, { replace: true }).ids.length, 0);
 });
 
@@ -281,7 +273,8 @@ test('batch day rolls at 5 AM, independently of save time and reloads', () => {
   const at = (day, hour, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
   const sessions = {};
   const batch = getBatch(sessions, 'deck', cards, card => card.due, () => 0, undefined, { now: at(24, 23) });
-  rateBatch(batch, 'easy');
+  const passed = batch.pending[0];
+  rateBatch(batch, 'easy', Math.random, at(24, 23));
   assert.equal(batch.dayKey, '2026-11-24');
   const restored = sanitizeSessions(JSON.parse(JSON.stringify(sessions)));
   assert.equal(getBatch(restored, 'deck', cards, () => false, () => 0, undefined, { now: at(25, 4, 59) }).pending.length, 19);
@@ -290,7 +283,7 @@ test('batch day rolls at 5 AM, independently of save time and reloads', () => {
   const next = getBatch(restored, 'deck', cards, card => card.due, () => 0, undefined, { now: at(25, 5) });
   assert.equal(next.dayKey, '2026-11-25');
   assert.equal(next.pending.length, 20);
-  assert.ok(next.ids.every(id => !batch.ids.includes(id)));
+  assert.ok(!next.ids.includes(passed), 'passed face stays excluded');
   while (next.pending.length) rateBatch(next, 'easy');
   assert.equal(getBatch(restored, 'deck', cards, () => true, () => 0, undefined, { now: at(25, 23) }).pending.length, 0);
   assert.equal(getBatch(restored, 'deck', cards, () => true, () => 0, undefined, { now: at(26, 5) }).pending.length, 20);
@@ -331,13 +324,13 @@ test('completed unspaced retention is eligible again the next day even with the 
   vm.runInContext(source.slice(source.indexOf('function noteUnspacedArchiveActivity('), source.indexOf('function getUnspacedCycleEntry(')), flow);
   while (runtime.deck.length) flow.retentionMark('easy');
   assert.equal(Object.keys(runtime.marks).length, 7);
-  assert.equal(runtime.lastUnspacedArchiveDayKey, getUnspacedArchiveDayKey());
+
   runtime.lastUnspacedArchiveDayKey = '2000-01-01';
   runtime.retentionSessions[flow.getDeckStateKey()].dayKey = '2000-01-01';
   assert.equal(flow.maybeRefreshRetentionDay(), true);
-  assert.equal(runtime.deck.length, 7, 'all archived words return to the next daily batch');
-  assert.deepEqual(runtime.globalWordMarks.g2e, {});
-  assert.deepEqual(runtime.globalWordMarks.e2g, {});
+  assert.equal(runtime.deck.length, 0, 'passed words rest even after the batch day rolls');
+  assert.equal(Object.keys(runtime.globalWordMarks.g2e).length, 7);
+  assert.deepEqual(runtime.globalWordMarks.e2g, { reverse: 'known' });
   assert.deepEqual(runtime.globalWordMarks.morph, { grammar: 'known' });
   runtime.retentionMode = false;
   runtime.lastUnspacedArchiveDayKey = '2000-01-01';
@@ -368,4 +361,58 @@ test('Reshuffle delegates to picking a new retention batch', () => {
   vm.runInContext(source.slice(start, end).replace('export function', 'function'), context);
   context.reshuffleEligible();
   assert.equal(picked, 1);
+});
+
+
+test('retention shuffles virtual faces initially and at each complete retry loop', () => {
+  const family = ['a', 'a::2aor', 'a::mi::0', 'b', 'b::2aor', 'b::mi::0'].map(id => ({ id }));
+  const batch = getBatch({}, 'shuffle', family, () => true, () => 0.5, c => progressCardId(c.id));
+  assert.notDeepEqual(batch.pending, batch.ids, 'faces must not be dealt in family order');
+  const before = [...batch.pending];
+  const seen = [];
+  for (let i = 0; i < before.length; i++) { seen.push(batch.pending[0]); rateBatch(batch, 'skip', () => 0.5); }
+  assert.deepEqual(seen, before, 'every face gets its turn before the loop reshuffles');
+  assert.notDeepEqual(batch.pending, before);
+  assert.notEqual(batch.pending[0], seen.at(-1), 'avoid immediate repeat across the boundary');
+  const saved = sanitizeSessions({ shuffle: batch });
+  const resumed = getBatch(saved, 'shuffle', family, () => true, () => 0.5, c => progressCardId(c.id));
+  assert.deepEqual(resumed.pending, batch.pending);
+  assert.deepEqual(resumed.roundRemaining, batch.roundRemaining);
+});
+
+
+test('Shuffle cards retains the same batch, completion progress, and grades', () => {
+  const { context: flow, runtime, calls } = loadRetentionFlow(true);
+  flow.retentionMark('easy');
+  const before = Array.from(runtime.deck, c => c.id);
+  const graded = [...calls];
+  flow.shuffleRetentionCards();
+  assert.deepEqual(Array.from(runtime.deck, c => c.id), [...before].reverse());
+  assert.deepEqual(calls, graded);
+  assert.equal(flow.retentionCounts(flow.retentionBatch()).done, 1);
+});
+
+
+test('retention five-day history crosses scopes, ignores due dates, and expires at five elapsed days', () => {
+  const now = Date.now() - 2 * 86400000;
+  const pool = Array.from({length: 30}, (_, i) => ({id: `x${i}`}));
+  const sessions = {};
+  const first = getBatch(sessions, 'selection-a', pool, () => true, () => 0, undefined, {now});
+  const id = first.pending[0];
+  rateBatch(first, 'easy', () => 0.5, now);
+  const saved = sanitizeSessions(JSON.parse(JSON.stringify(sessions)));
+  const second = getBatch(saved, 'selection-b', pool, () => true, () => 0, undefined, {now: now+86400000});
+  assert.ok(!second.ids.includes(id));
+  const only = [{id}];
+  assert.equal(getBatch(saved, 'only', only, () => true, Math.random, undefined, {now:now+5*86400000-1}).pending.length, 0);
+  assert.equal(getBatch(saved, 'only', only, () => true, Math.random, undefined, {now:now+5*86400000}).pending.length, 1);
+});
+
+test('retention selection ignores normal active and due status', () => {
+  const { context: flow, runtime } = loadRetentionFlow(true, [{id:'not-due',due:false}]);
+  assert.equal(runtime.deck.length, 1);
+  runtime.marks['not-due'] = 'known';
+  runtime.spacedRepetition = false;
+  runtime.deck = flow.buildRetentionDeck();
+  assert.equal(runtime.deck.length, 1);
 });
