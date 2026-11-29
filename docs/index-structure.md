@@ -240,3 +240,7 @@ Retention and parsing recognition shuffle individual forms at creation and at ea
 `parsingRetentionToggle`/`parsingRetentionBtn` and `pickParsingRetentionBtn` are visible only when parsing flip cards are active (the picker also requires retention enabled). Independent 20-form batches track Easy-cleared forms by root, chapter, and variant scope until 5 AM local time. Only practice queue state is saved; no proficiency grades. Normal and inferred parsing steps shuffle raw choices before producing aligned display labels.
 
 Retention eligibility now uses its own five-day timestamp history, shared across selection scopes within each direction. It ignores normal active/due status. New word/form groups are sampled uniformly at random; passed faces are excluded until five elapsed days after Easy. Daily batch refresh preserves this history.
+
+## Flip-card parsing credit (v183)
+
+`parsingFlipCreditToggle`/`parsingFlipCreditBtn` appear only while parsing flip cards are active. This saved preference defaults off. When on, Easy records one successful per-form parsing attempt for enabled dimensions. Other outcomes remain ungraded. A form whose latest parsing attempt fully passed every currently enabled dimension is excluded from the flip deck, regardless of this preference. Missing/partial/failed dimensions keep it eligible.

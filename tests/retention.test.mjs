@@ -301,12 +301,13 @@ test('legacy batches use their last saved day and expired inactive selections re
 
 test('foreground refresh and rating across cutoff rebuild without grading the stale card', () => {
   const { context: flow, runtime, calls } = loadRetentionFlow(true);
-  const old = runtime.deck.map(card => card.id);
+  const oldBatch = runtime.retentionSessions[flow.getDeckStateKey()];
   runtime.retentionSessions[flow.getDeckStateKey()].dayKey = '2000-01-01';
   assert.equal(flow.retentionMark('easy'), true);
   assert.deepEqual(calls, []);
   assert.equal(runtime.deck.length, 20);
-  assert.ok(runtime.deck.every(card => !old.includes(card.id)));
+  assert.notEqual(runtime.retentionSessions[flow.getDeckStateKey()], oldBatch, 'cutoff creates a new batch; random membership can overlap');
+  assert.equal(new Set(runtime.deck.map(card => card.id)).size, 20);
   assert.equal(flow.maybeRefreshRetentionDay(), false, 'fresh day does not replace the batch again');
 });
 

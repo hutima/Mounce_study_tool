@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import * as Retention from '../js/domain/deck/retention.js';
 import * as Paradigms from '../js/domain/grammar/paradigm_focus.js';
-import { parseAnswerDimensions } from '../js/domain/grammar/morph_steps.js';
+import { recordParadigmAttempt, parseAnswerDimensions } from '../js/domain/grammar/morph_steps.js';
 
 const main = readFileSync(new URL('../js/app/main.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -264,6 +264,51 @@ test('parsing retention controls only appear with flip cards active', () => {
     runtime.parsingRetentionMode = true;
     ctx.syncParsingRetentionControls();
     assert.equal(elements.get('parsingRetentionToggle').style.display, visible ? 'flex' : 'none');
+    assert.equal(elements.get('parsingFlipCreditToggle').style.display, visible ? 'flex' : 'none');
     assert.equal(elements.get('pickParsingRetentionBtn').style.display, visible ? '' : 'none');
   }
+});
+
+
+test('optional Easy credit records one parsing pass; other controls and default-off leave parsing stats alone', () => {
+  const { ctx, runtime } = flow();
+  Object.assign(ctx, { parseAnswerDimensions, recordParadigmAttempt, getEnabledParsingDims: () => ({ aspect: false }) });
+  const oldStats = JSON.stringify(runtime.paradigmStepStats);
+  ctx.parsingFlipMark('easy');
+  assert.equal(JSON.stringify(runtime.paradigmStepStats), oldStats);
+  runtime.parsingFlipCredit = true;
+  for (const action of ['again', 'pass', 'skip']) ctx.parsingFlipMark(action);
+  assert.equal(JSON.stringify(runtime.paradigmStepStats), oldStats);
+  const card = runtime.deck[0];
+  const ordinary = JSON.stringify([runtime.globalWordProgress, runtime.globalWordMarks, runtime.appGamification]);
+  ctx.parsingFlipMark('easy');
+  const form = runtime.paradigmStepStats.byLemma[card.lemma].forms[card.id];
+  assert.equal(form.seen, 1);
+  assert.ok(Object.values(form.recent[0].dims).every(value => value === 1));
+  runtime.deck = ctx.buildParsingFlipDeck(runtime.originalDeck);
+  assert.ok(runtime.deck.every(c => c.form !== card.form));
+  assert.equal(JSON.stringify([runtime.globalWordProgress, runtime.globalWordMarks, runtime.appGamification]), ordinary);
+});
+
+test('flip decks exclude latest successful parses; failed, partial, and untested dimensions stay eligible', () => {
+  const { ctx, runtime } = flow();
+  let enabled = { aspect: false };
+  Object.assign(ctx, { parseAnswerDimensions, recordParadigmAttempt, getEnabledParsingDims: () => enabled });
+  const card = runtime.deck[0];
+  const dims = parseAnswerDimensions(card.parsedAnswer || card.answer);
+  const result = Object.fromEntries(Object.keys(dims).filter(k => dims[k] && enabled[k] !== false).map(k => [k, 1]));
+  recordParadigmAttempt(runtime.paradigmStepStats, card.lemma, result, {cardId:card.id});
+  assert.equal(ctx.parsingFlipPassed(card), true);
+  assert.ok(ctx.buildParsingFlipDeck(runtime.originalDeck).every(c => c.form !== card.form));
+  const key = Object.keys(result)[0];
+  const incomplete = {...result};
+  delete incomplete[key];
+  recordParadigmAttempt(runtime.paradigmStepStats, card.lemma, incomplete, {cardId:card.id});
+  assert.equal(ctx.parsingFlipPassed(card), false, 'untested enabled dimension stays eligible');
+  recordParadigmAttempt(runtime.paradigmStepStats, card.lemma, {...result,[key]:0.75}, {cardId:card.id});
+  assert.equal(ctx.parsingFlipPassed(card), false);
+  recordParadigmAttempt(runtime.paradigmStepStats, card.lemma, {...result,[key]:0}, {cardId:card.id});
+  assert.equal(ctx.parsingFlipPassed(card), false);
+  recordParadigmAttempt(runtime.paradigmStepStats, card.lemma, result, {cardId:card.id});
+  assert.equal(ctx.parsingFlipPassed(card), true, 'latest clean pass wins despite an earlier miss');
 });

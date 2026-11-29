@@ -1932,6 +1932,13 @@ function onDueHistogramToggle(key, el) {
 }
 
 function syncParsingRetentionControls() {
+  const creditToggle = document.getElementById('parsingFlipCreditToggle');
+  if (creditToggle) {
+    creditToggle.style.display = isParsingFlipActive() ? 'flex' : 'none';
+    creditToggle.setAttribute?.('aria-checked', runtime.parsingFlipCredit ? 'true' : 'false');
+  }
+  const creditSwitch = document.getElementById('parsingFlipCreditBtn');
+  creditSwitch?.classList?.toggle('on', !!runtime.parsingFlipCredit);
   const parsingRetentionToggle = document.getElementById('parsingRetentionToggle');
   if (parsingRetentionToggle) {
     parsingRetentionToggle.style.display = isParsingFlipActive() ? 'flex' : 'none';
@@ -3263,6 +3270,31 @@ function toggleParsingFlipMode() {
   saveState();
 }
 
+function toggleParsingFlipCredit() {
+  if (!isParsingFlipActive()) return;
+  runtime.parsingFlipCredit = !runtime.parsingFlipCredit;
+  syncToggleButtons();
+  saveState();
+}
+
+function parsingFlipPassed(card) {
+  const attempt = runtime.paradigmStepStats?.byLemma?.[card.lemma]?.forms?.[card.id]?.recent?.at(-1);
+  if (!attempt?.dims) return false;
+  const dims = parseAnswerDimensions(card.parsedAnswer || card.answer || '');
+  const enabled = getEnabledParsingDims();
+  const tested = Object.keys(dims).filter(key => dims[key] && enabled[key] !== false);
+  return tested.length > 0 && tested.every(key => attempt.dims[key] === 1);
+}
+
+function recordFlipParsingPass(card) {
+  const dims = parseAnswerDimensions(card.parsedAnswer || card.answer || '');
+  const enabled = getEnabledParsingDims();
+  const result = Object.fromEntries(Object.keys(dims).filter(key => dims[key] && enabled[key] !== false).map(key => [key, 1]));
+  if (!Object.keys(result).length) return;
+  runtime.paradigmStepStats ||= { byLemma: {} };
+  recordParadigmAttempt(runtime.paradigmStepStats, card.lemma, result, { cardId: card.id });
+}
+
 function parsingRetentionKey() {
   return JSON.stringify([runtime.morphFocusedParadigm, runtime.parsingChapter, runtime.includeOptionalForms,
     runtime.optionalFormFilters, runtime.dimValueFilters, runtime.dimToggles, runtime.excludeKnownMorphs]);
@@ -3293,7 +3325,7 @@ function buildParsingFlipDeck(cards, options = {}) {
       entry.recognitionAnswers.push(card);
     }
   }
-  const pool = [...forms.values()];
+  const pool = [...forms.values()].filter(card => !card.recognitionAnswers.some(parsingFlipPassed));
   const ordered = shuffleArray(pool);
   if (runtime.parsingRetentionMode) {
     runtime.parsingRetentionSessions ||= {};
@@ -3335,6 +3367,7 @@ function parsingFlipMark(outcome) {
   }
   const session = runtime.parsingFlipSession;
   if (!session || !runtime.deck.length) return true;
+  if (runtime.parsingFlipCredit && outcome === 'easy') recordFlipParsingPass(runtime.deck[0]);
   if (runtime.parsingRetentionMode && outcome === 'easy') {
     session.cleared = [...new Set([...(session.cleared || []), session.pending[0]])];
   }
@@ -3389,7 +3422,7 @@ function renderParsingFlipReview() {
   const sort = document.getElementById('reviewSortRow');
   if (sort) sort.innerHTML = '';
   const list = document.getElementById('reviewList');
-  if (list) list.innerHTML = '<p>Flip to check the parsing and meaning. Hard and Uncertain repeat; Easy clears a form for this session; Pass skips without grading. Chapter and variant filters set the form pool. Recognition does not update accuracy, XP, confidence, or review schedules.</p>';
+  if (list) list.innerHTML = '<p>Flip to check the parsing and meaning. Hard and Uncertain repeat; Easy clears a form for this session; Pass skips without grading. Chapter and variant filters set the form pool. Successful parses are excluded. When Count Easy as parsing pass is on, Easy records one successful parsing attempt. Hard, Uncertain, and Pass do not record parsing grades. XP, confidence, and vocabulary schedules are unchanged.</p>';
   return true;
 }
 
@@ -4427,7 +4460,7 @@ installKeyboardShortcuts({
 // ═══════════════════════════════════════════════════════
 const GLOBAL_CLICK_HANDLERS = {
   toggleRetentionMode, nextRetentionBatch, pickNewRetentionBatch, shuffleRetentionCards,
-  toggleParsingFlipMode, parsingFlipMark, restartParsingFlip, toggleParsingRetentionMode, pickParsingRetentionBatch,
+  toggleParsingFlipMode, parsingFlipMark, restartParsingFlip, toggleParsingRetentionMode, pickParsingRetentionBatch, toggleParsingFlipCredit,
   flipCard, navigate, markCard, handleNavNext, answerMorphologyChoice,
   revealMorphologyAnswer, rateMorphologySelfCheck, passMorphologyChoice,
   answerMorphologyStep, skipMorphologyStep, giveUpMorphologyStep, undoMorphologyStep, answerParsingReverseChoice,
