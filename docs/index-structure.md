@@ -244,3 +244,7 @@ Retention eligibility now uses its own five-day timestamp history, shared across
 ## Flip-card parsing credit (v183)
 
 `parsingFlipCreditToggle`/`parsingFlipCreditBtn` appear only while parsing flip cards are active. This saved preference defaults off. When on, Easy records one successful per-form parsing attempt for enabled dimensions. Other outcomes remain ungraded. A form whose latest parsing attempt fully passed every currently enabled dimension is excluded from the flip deck, regardless of this preference. Missing/partial/failed dimensions keep it eligible.
+
+## Retention progress panel
+
+Retention keeps the normal review statistics, due-by-day chart, sort controls, and last-seen word list. In-deck counts reflect the current batch; due counts and the chart reflect the full selected deck's normal schedule. Parsing recognition with retention uses the normal per-paradigm statistics. Batch completion stays in the progress bar above the card.

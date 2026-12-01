@@ -3414,7 +3414,8 @@ function renderParsingFlipProgress() {
 }
 
 function renderParsingFlipReview() {
-  if (!isParsingFlipActive()) return false;
+  // Retention keeps the normal per-paradigm statistics below the cards.
+  if (!isParsingFlipActive() || runtime.parsingRetentionMode) return false;
   const tag = document.getElementById('reviewDeckTag');
   if (tag) tag.textContent = 'Parsing recognition';
   const stats = document.getElementById('reviewStats');
@@ -3613,18 +3614,9 @@ function renderRetentionProgress() {
 }
 
 function renderRetentionReview() {
-  if (!isRetentionActive()) return false;
-  const batch = retentionBatch();
-  const counts = retentionCounts(batch);
-  const tag = document.getElementById('reviewDeckTag');
-  if (tag) tag.textContent = 'Retention batch';
-  const stats = document.getElementById('reviewStats');
-  if (stats) stats.textContent = `${counts.done} / ${counts.total} base cards completed · ${batch.pending.length} cards left · ${counts.virtual} virtual cards included`;
-  const sort = document.getElementById('reviewSortRow');
-  if (sort) sort.innerHTML = '';
-  const list = document.getElementById('reviewList');
-  if (list) list.innerHTML = '<p>20 random eligible base cards at a time, plus all their enabled virtual cards. Virtual cards do not use the 20-card allowance. Each word stays in this batch until its forms clear their shared review round. Hard and Uncertain repeat; Skip keeps the card in the batch. Pick new 20 at any time to reshuffle eligible words; recorded reviews are kept. Passed items rest for five days. You can stop and resume within the day.</p>';
-  return true;
+  // Use the standard statistics, due chart, and last-seen word list.
+  // Batch completion is already shown in the progress bar above the card.
+  return false;
 }
 
 function buildStudyDeck(cards, options = {}) {
