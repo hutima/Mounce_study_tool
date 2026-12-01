@@ -1,3 +1,4 @@
+import { cardIsReversed, mixedDirectionStore } from '../domain/deck/direction.js';
 // ═══════════════════════════════════════════════════════
 //  GREEK FLASHCARDS — Modular Entry Point
 // ═══════════════════════════════════════════════════════
@@ -452,6 +453,7 @@ configureRender({
   isReverseGrammarActive: () => isReverseGrammarActive(),
   isMorphCard: (card) => isMorphCard(card),
   reverseDisplayActive: (card) => reverseDisplayActive(card),
+  cardIsReversed: (card) => cardIsReversed(runtime, card?.id, progressCardId),
   startNextCycle: (mode, opts) => startNextCycle(mode, opts),
   resetMorphAnswerState: () => resetMorphAnswerState(),
   noteParsingCardShown: (cardId) => noteParsingCardShown(cardId),
@@ -617,12 +619,13 @@ configurePersistence({
 
 
 function getDirectionKey() {
+  if (runtime.directionMode === 'random') return 'random';
   return runtime.directionToGreek ? 'e2g' : 'g2e';
 }
 
 function getStudyStoreKey() {
   if (runtime.studyMode === 'morph') {
-    return runtime.directionToGreek ? 'morph_e2g' : 'morph';
+    return runtime.directionMode === 'random' ? 'morph_random' : runtime.directionToGreek ? 'morph_e2g' : 'morph';
   }
   // Parsing mode is off-the-record (no SRS / no main-stats writes), so it
   // reads its directional store under its own key — keeping it cleanly
@@ -632,11 +635,11 @@ function getStudyStoreKey() {
 }
 
 function isReverseGrammarActive() {
-  return runtime.studyMode === 'morph' && runtime.directionToGreek;
+  return runtime.studyMode === 'morph' && cardIsReversed(runtime, runtime.deck[runtime.currentIdx]?.id, progressCardId);
 }
 
 function reverseDisplayActive(card) {
-  return isReverseGrammarActive() && !!card && card.reversible === true;
+  return runtime.studyMode === 'morph' && !!card && card.reversible === true && cardIsReversed(runtime, card.id, progressCardId);
 }
 
 function ensureDirectionalStores() {
@@ -668,12 +671,16 @@ function ensureDirectionalStores() {
 
 function getDirectionalMarksStore() {
   ensureDirectionalStores();
-  return runtime.globalWordMarks[getStudyStoreKey()];
+  return runtime.directionMode === 'random' && runtime.studyMode !== 'parsing'
+    ? mixedDirectionStore(runtime, runtime.globalWordMarks, progressCardId)
+    : runtime.globalWordMarks[getStudyStoreKey()];
 }
 
 function getDirectionalProgressStore() {
   ensureDirectionalStores();
-  return runtime.globalWordProgress[getStudyStoreKey()];
+  return runtime.directionMode === 'random' && runtime.studyMode !== 'parsing'
+    ? mixedDirectionStore(runtime, runtime.globalWordProgress, progressCardId)
+    : runtime.globalWordProgress[getStudyStoreKey()];
 }
 
 
@@ -2017,7 +2024,7 @@ function syncToggleButtons() {
 
   if (shuffleSwitch)   shuffleSwitch.classList.toggle('on',   !!runtime.shuffled);
   if (requiredSwitch)  requiredSwitch.classList.toggle('on',  !!runtime.requiredOnly);
-  if (directionSwitch) directionSwitch.classList.toggle('on', !!runtime.directionToGreek);
+  if (directionSwitch) directionSwitch.textContent = '↻';
   if (spacedSwitch)    spacedSwitch.classList.toggle('on',    !!runtime.spacedRepetition);
   // Spacing cadence (inverted toggle): ON = intensive (2-month course),
   // OFF = relaxed (8-month, the default for new users — they pick it on the
@@ -2112,7 +2119,7 @@ function syncToggleButtons() {
   if (dailyResetSwitch) dailyResetSwitch.classList.toggle('on', !!runtime.unspacedAutoResetEnabled);
   if (shuffleToggle)   shuffleToggle.setAttribute('aria-checked',   runtime.shuffled ? 'true' : 'false');
   if (requiredToggle)  requiredToggle.setAttribute('aria-checked',  runtime.requiredOnly ? 'true' : 'false');
-  if (directionToggle) directionToggle.setAttribute('aria-checked', runtime.directionToGreek ? 'true' : 'false');
+  if (directionToggle) directionToggle.removeAttribute('aria-checked');
   if (spacedToggle)    spacedToggle.setAttribute('aria-checked',    runtime.spacedRepetition ? 'true' : 'false');
   if (hardReviewToggle) hardReviewToggle.setAttribute('aria-checked', runtime.hardVocabReviewMode ? 'true' : 'false');
   if (splitSelectionToggle) splitSelectionToggle.setAttribute('aria-checked', runtime.splitSelection ? 'true' : 'false');
@@ -2134,9 +2141,9 @@ function syncToggleButtons() {
   if (directionToggle) {
     const directionLabel = directionToggle.querySelector('.toggle-text');
     if (directionLabel) {
-      directionLabel.textContent = isMorphologyMode()
-        ? 'English → Greek'
-        : 'Eng → Gk';
+      directionLabel.textContent = runtime.directionMode === 'random' ? 'Random'
+        : runtime.directionToGreek ? 'English → Greek' : 'Greek → English';
+      directionToggle.setAttribute('aria-label', directionLabel.textContent + '. Tap to change direction.');
     }
   }
   if (modeVocabBtn)    modeVocabBtn.classList.toggle('active', runtime.studyMode === 'vocab');
@@ -3435,7 +3442,8 @@ function retentionBatch(options) {
   const key = getDeckStateKey();
   return Retention.getBatch(runtime.retentionSessions, key, runtime.originalDeck,
     () => true,
-    Math.random, card => progressCardId(card.id), options);
+    Math.random, card => progressCardId(card.id), { ...options,
+      ...(runtime.directionMode === 'random' ? { directionForCard: id => cardIsReversed(runtime, id, progressCardId) ? 'e2g' : 'g2e' } : {}) });
 }
 
 function syncRetentionVariantBatch(batch) {
