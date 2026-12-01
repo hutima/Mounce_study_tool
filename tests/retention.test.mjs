@@ -145,7 +145,8 @@ for (const spaced of [true, false]) test(`app flow completes and resumes batches
   assert.equal(runtime.deck.length, 20, 'Uncertain repeats immediately even when scheduled ahead');
   flow.retentionMark('again');
   flow.retentionNavigate(1);
-  assert.equal(calls.length, 2, 'skip never grades');
+  assert.equal(calls.length, 3, 'retention navigation grades Hard once');
+  assert.equal(calls.at(-1), spaced ? 'again' : 'review');
   flow.retentionMark('easy');
   assert.equal(runtime.deck.length, 19);
   flow.renderRetentionProgress();
@@ -417,4 +418,26 @@ test('retention selection ignores normal active and due status', () => {
   runtime.spacedRepetition = false;
   runtime.deck = flow.buildRetentionDeck();
   assert.equal(runtime.deck.length, 1);
+});
+
+for (const spaced of [true, false]) test(`retention navigation matches Hard exactly once (${spaced ? 'spaced' : 'unspaced'})`, () => {
+  const nav = loadRetentionFlow(spaced);
+  const hard = loadRetentionFlow(spaced);
+  hard.runtime.retentionSessions = sanitizeSessions(JSON.parse(JSON.stringify(nav.runtime.retentionSessions)));
+  hard.runtime.deck = hard.context.buildRetentionDeck();
+  const first = nav.runtime.deck[0].id;
+  nav.context.retentionNavigate(1);
+  hard.context.retentionMark('again');
+  assert.deepEqual(nav.calls, hard.calls);
+  assert.deepEqual(nav.calls, [spaced ? 'again' : 'review']);
+  assert.deepEqual(Array.from(nav.runtime.deck, card => card.id), Array.from(hard.runtime.deck, card => card.id));
+  assert.equal(nav.runtime.deck.length, 20);
+  assert.ok(nav.runtime.deck.some(card => card.id === first), 'Hard remains in the batch');
+  assert.deepEqual(nav.runtime.retentionSessions.__history__.passedAt, {}, 'Hard creates no five-day pass');
+  nav.context.retentionNavigate(-1);
+  assert.equal(nav.calls.length, 1, 'backward navigation does not grade');
+  while (nav.runtime.deck.length) nav.context.retentionMark('easy');
+  const completedCalls = nav.calls.length;
+  nav.context.retentionNavigate(1);
+  assert.equal(nav.calls.length, completedCalls, 'an empty batch cannot be graded');
 });

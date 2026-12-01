@@ -2416,8 +2416,9 @@ function syncLayoutVisibility() {
     if (markRow) markRow.style.display = runtime.deck.length ? 'flex' : 'none';
     if (navRow) navRow.style.display = runtime.deck.length ? 'flex' : 'none';
     if (nextBtn) {
-      nextBtn.textContent = 'Skip →';
-      nextBtn.classList.remove('spaced-again', 'nav-next-as-reset');
+      nextBtn.textContent = 'Again →';
+      nextBtn.classList.add('spaced-again');
+      nextBtn.classList.remove('nav-next-as-reset');
     }
   }
 }
@@ -3773,14 +3774,9 @@ function retentionMark(outcome) {
 
 function retentionNavigate(dir) {
   if (!isRetentionActive()) return false;
-  if (maybeRefreshRetentionDay()) return true;
-  // Skip rotates within this batch without grading or replacing the card.
-  if (dir > 0 && runtime.deck.length) {
-    const batch = retentionBatch();
-    Retention.rateBatch(batch, 'skip');
-    noteStudyInteraction();
-    refreshRetention();
-  }
+  // Retention navigation records the same negative review as the Hard button.
+  // retentionMark also handles day rollover and empty/completed batches.
+  if (dir > 0) retentionMark('again');
   return true;
 }
 
