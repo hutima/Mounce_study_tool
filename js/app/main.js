@@ -1982,6 +1982,12 @@ function syncParsingRetentionControls() {
 
 function syncToggleButtons() {
   syncParsingRetentionControls();
+  const retentionActions = document.getElementById('retentionActions');
+  if (retentionActions) {
+    const vocabRetention = isRetentionActive() && runtime.selectedKeys.length > 0;
+    const parsingRetention = isParsingMode() && !runtime.parsingLookup && runtime.parsingRetentionMode;
+    retentionActions.style.display = vocabRetention || parsingRetention ? 'flex' : 'none';
+  }
   const flipToggle = document.getElementById('parsingFlipToggle');
   if (flipToggle) flipToggle.setAttribute('aria-checked', runtime.parsingFlipMode ? 'true' : 'false');
   const flipSwitch = document.getElementById('parsingFlipBtn');
@@ -2210,6 +2216,12 @@ function syncLayoutVisibility() {
   const retentionPicker = document.getElementById('pickNewRetentionBtn');
   if (retentionPicker) retentionPicker.style.display = isRetentionActive() && runtime.selectedKeys.length ? '' : 'none';
   syncParsingRetentionControls();
+  const retentionActions = document.getElementById('retentionActions');
+  if (retentionActions) {
+    const vocabRetention = isRetentionActive() && runtime.selectedKeys.length > 0;
+    const parsingRetention = isParsingMode() && !runtime.parsingLookup && runtime.parsingRetentionMode;
+    retentionActions.style.display = vocabRetention || parsingRetention ? 'flex' : 'none';
+  }
   const flipToggle = document.getElementById('parsingFlipToggle');
   if (flipToggle) flipToggle.style.display = isParsingMode() ? 'flex' : 'none';
   const flipPass = document.getElementById('parsingFlipPassBtn');
