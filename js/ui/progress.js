@@ -57,6 +57,7 @@ export function renderProgress() {
   const remaining = Math.max(total - confirmed, 0);
   const progressPercentEl = document.getElementById('progressPercent');
   host.updateUsageMeta();
+  if (host.renderParsingDrillProgress?.()) return;
   if (host.renderParsingFlipProgress?.()) return;
   if (host.renderRetentionProgress?.()) return;
 
@@ -533,6 +534,7 @@ function renderParsingReviewPanel() {
   document.getElementById('reviewStats').innerHTML = `
     <div class="review-stats-row">
       <span class="stat-deck">${deckLabel}</span>
+        ${host.getParsingSrsSummary?.() ? `<span class="stat-total">${host.getParsingSrsSummary()}</span>` : ''}
       <span class="stat-total">· Tap any row to break it down by mood, tense, and voice</span>
     </div>`;
 

@@ -30,7 +30,7 @@ export function isBatchCurrent(batch, now = Date.now()) {
   return !!batch && (batch.dayKey || getUnspacedArchiveDayKey(batch.savedAt || now)) === getUnspacedArchiveDayKey(now);
 }
 
-export function getBatch(sessions, key, cards, eligible, random = Math.random, groupKey = card => card.id, { replace = false, now = Date.now(), excludeCleared = false, directionForCard = null } = {}) {
+export function getBatch(sessions, key, cards, eligible, random = Math.random, groupKey = card => card.id, { replace = false, now = Date.now(), excludeCleared = false, directionForCard = null, batchSize = BATCH_SIZE, ignoreHistory = false } = {}) {
   let direction = 'shared';
   try { direction = JSON.parse(key).direction || 'shared'; } catch (_) {}
   const history = sessions.__history__ ||= { ids: [], pending: [], passedAt: {}, savedAt: 0 };
@@ -49,7 +49,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
       history.passedAt[historyId(id)] ||= prior.savedAt;
     }
   }
-  const recent = id => history.passedAt[historyId(id)] > now - WINDOW_MS;
+  const recent = id => !ignoreHistory && history.passedAt[historyId(id)] > now - WINDOW_MS;
   const allowed = new Set(cards.map(card => card.id));
   const groups = new Map();
   const byId = new Map();
@@ -91,7 +91,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
     // Sample new words first, then fill from the old batch if the eligible
     // pool is small. A word's virtual faces always travel together.
     const selected = [];
-    const size = Math.min(BATCH_SIZE, pool.length);
+    const size = Math.min(batchSize === 10 ? 10 : BATCH_SIZE, pool.length);
     for (let i = 0; i < size; i++) {
       const j = i + Math.floor(random() * (pool.length - i));
       [pool[i], pool[j]] = [pool[j], pool[i]];

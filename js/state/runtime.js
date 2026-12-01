@@ -115,7 +115,11 @@ export const runtime = {
   // paradigm — the student picks the form that matches. Off by default;
   // the forward dimensional walk stays the parsing baseline.
   parsingReverse: false,
-  parsingRetentionMode: false, // saved recognition-only 20-form batches
+  parsingRetentionMode: false, // saved flip-card or regular parsing batches
+  parsingBatchSize: 20, // regular parsing only: 10 or 20 forms
+  parsingSrsMode: false, // opt-in per-form SRS instead of the two-correct filter
+  parsingDrillSession: null,
+  parsingDrillGradedCardId: null,
   parsingRetentionSessions: {},
   parsingFlipCredit: false, // optional self-rated Easy counts as a successful parse
   parsingFlipMode: false, // recognition-only flip cards; opt-in

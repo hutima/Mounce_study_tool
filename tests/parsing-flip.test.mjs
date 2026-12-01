@@ -249,7 +249,7 @@ test('normal and inferred parsing options shuffle with aligned display labels', 
 });
 
 
-test('parsing retention controls only appear with flip cards active', () => {
+test('retention works in both parsing modes; credit, SRS and batch size follow mode', () => {
   const { ctx, runtime, elements } = flow();
   const switchEl = ctx.document.getElementById('parsingRetentionBtn');
   switchEl.classList = { toggle() {} };
@@ -257,14 +257,14 @@ test('parsing retention controls only appear with flip cards active', () => {
   toggle.setAttribute = () => {};
   vm.runInContext(main.slice(main.indexOf('function syncParsingRetentionControls()'), main.indexOf('function syncToggleButtons()')), ctx);
   for (const [mode, flip, lookup, visible] of [
-    ['parsing', false, false, false], ['parsing', true, false, true],
+    ['parsing', false, false, true], ['parsing', true, false, true],
     ['parsing', true, true, false], ['vocab', true, false, false]
   ]) {
     runtime.studyMode = mode; runtime.parsingFlipMode = flip; runtime.parsingLookup = lookup;
     runtime.parsingRetentionMode = true;
     ctx.syncParsingRetentionControls();
     assert.equal(elements.get('parsingRetentionToggle').style.display, visible ? 'flex' : 'none');
-    assert.equal(elements.get('parsingFlipCreditToggle').style.display, visible ? 'flex' : 'none');
+    assert.equal(elements.get('parsingFlipCreditToggle').style.display, visible && flip ? 'flex' : 'none');
     assert.equal(elements.get('pickParsingRetentionBtn').style.display, visible ? '' : 'none');
   }
 });
