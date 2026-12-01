@@ -256,3 +256,5 @@ Retention keeps the normal review statistics, due-by-day chart, sort controls, a
 ## Regular parsing retention and SRS
 
 `parsingRetentionToggle` also enables random regular-parsing batches. `parsingBatchSizeRow` / `parsingBatchSizeSelect` choose 10 or 20 forms and appear only outside flip-card and Lookup modes. `parsingSrsToggle` / `parsingSrsBtn` opt into per-form SRS, default off. With SRS off the two-clean-attempt rule and five-day retention history remain; with SRS on due dates replace that cap and control retention eligibility. Chapter, focused/custom paradigms, direction, optional forms, and dimension filters scope selection. Saved legacy attempts remain canonical; optional schedules live under each form’s `srs`, keyed by direction and tested dimensions. Old forms without schedules start due. Batch progress saves immediately on completed parses while the summary remains visible until Next. Skips do not grade. Lookup and flip-card practice keep their existing grading behavior.
+
+Backup release: asset cache version 188 adds the offline `js/state/backup-format.js` module; script order and page structure are unchanged.
