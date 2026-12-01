@@ -1,5 +1,5 @@
 import * as ParsingPractice from '../domain/grammar/parsing-practice.js';
-import { cardIsReversed, mixedDirectionStore } from '../domain/deck/direction.js';
+import { cardIsReversed, mixedDirectionStore, reviewCards, reviewIdentity } from '../domain/deck/review-identity.js';
 // ═══════════════════════════════════════════════════════
 //  GREEK FLASHCARDS — Modular Entry Point
 // ═══════════════════════════════════════════════════════
@@ -2623,6 +2623,7 @@ function applyUnspacedSharedSchedule(card, outcome, _reviewedAt = Date.now()) {
 function getSelectedCards(keys) {
   if (isMorphologyMode()) {
     const cards = getSelectedGrammarCards(keys);
+    if (runtime.directionMode === 'random') return reviewCards(cards, 'random', 'morph');
     if (isReverseGrammarActive()) {
       return cards.filter(card => card && card.reversible === true);
     }
@@ -2645,7 +2646,7 @@ function getSelectedCards(keys) {
   const tags = runtime.studyMode === 'vocab'
     ? irregularEnabledTags(runtime.selectedKeys, runtime.irregularCards)
     : [];
-  return tags.length ? expandIrregularCards(vocabCards, tags) : vocabCards;
+  return reviewCards(tags.length ? expandIrregularCards(vocabCards, tags) : vocabCards, runtime.directionMode, runtime.studyMode);
 }
 
 // When the "Exclude known morphs" toggle is on, drop any card that already
@@ -3615,7 +3616,7 @@ function retentionBatch(options) {
   return Retention.getBatch(runtime.retentionSessions, key, runtime.originalDeck,
     () => true,
     Math.random, card => progressCardId(card.id), { ...options,
-      ...(runtime.directionMode === 'random' ? { directionForCard: id => cardIsReversed(runtime, id, progressCardId) ? 'e2g' : 'g2e' } : {}) });
+      ...(runtime.directionMode === 'random' ? { directionForCard: id => cardIsReversed(runtime, id, progressCardId) ? 'e2g' : 'g2e', historyCardId: id => reviewIdentity(id).id } : {}) });
 }
 
 function syncRetentionVariantBatch(batch) {
@@ -3838,7 +3839,7 @@ function buildStudyDeck(cards, options = {}) {
     const known = cards.filter(card => runtime.marks[card.id] === 'known');
     runtime.activeDeckCount = active.length;
     runtime.unspacedMiddleCount = middle.length;
-    const orderedActive = runtime.shuffled ? shuffleArray([...active]) : [...active];
+    const orderedActive = (runtime.shuffled || runtime.directionMode === 'random') ? shuffleArray([...active]) : [...active];
     avoidHeadCollision(orderedActive, options.avoidHeadId);
     if (options.preserveUnspacedRound !== true) {
       runtime.unspacedRoundSize = orderedActive.length;
@@ -3914,7 +3915,7 @@ function buildStudyDeck(cards, options = {}) {
   let middleDue;
   if (freshStart) {
     // Everything currently due collapses into active; middle clears.
-    activeDue = runtime.shuffled ? shuffleArray([...dueCards]) : sortCardsByDue(dueCards);
+    activeDue = (runtime.shuffled || runtime.directionMode === 'random') ? shuffleArray([...dueCards]) : sortCardsByDue(dueCards);
     avoidHeadCollision(activeDue, options.avoidHeadId);
     middleDue = [];
   } else {

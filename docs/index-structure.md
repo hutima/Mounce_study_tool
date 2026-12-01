@@ -251,7 +251,7 @@ Retention keeps the normal review statistics, due-by-day chart, sort controls, a
 
 ## Three-way card direction
 
-`directionToggle` is a tap-to-cycle button: Greek → English, English → Greek, Random. Random assigns a stable direction per word, shared by its virtual forms, and routes grades into the existing direction-specific histories. The choice and random assignments persist; retention's five-day exclusion follows the direction actually practiced. Parsing keeps its own separate controls.
+`directionToggle` is a tap-to-cycle button: Greek → English, English → Greek, Random. Random combines both directional decks, with independent due dates and grades stored under the existing word IDs. Virtual forms share a review round only within their direction; Greek-only stem drills stay single. New mixed banks replace the old one-direction assignments without changing saved progress; retention's five-day exclusion follows the direction actually practiced. Parsing keeps its own separate controls.
 
 ## Regular parsing retention and SRS
 

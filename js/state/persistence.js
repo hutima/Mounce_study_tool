@@ -947,6 +947,7 @@ export function getDeckStateKey(keys = runtime.selectedKeys, requiredFlag = runt
     hardVocabReviewMode: !!runtime.hardVocabReviewMode,
     ...(runtime.retentionMode && runtime.studyMode === 'vocab' ? { retentionMode: true } : {}),
     direction: host.getStudyStoreKey(),
+    ...(runtime.directionMode === 'random' && runtime.studyMode !== 'parsing' ? { mixedBankVersion: 2 } : {}),
     mode: runtime.studyMode,
     ...(runtime.studyMode === 'parsing' && !runtime.parsingFlipMode ? { parsingRetentionMode: !!runtime.parsingRetentionMode, parsingSrsMode: !!runtime.parsingSrsMode, parsingBatchSize: runtime.parsingBatchSize === 10 ? 10 : 20 } : {}),
     ...(morphStep ? { morphStep } : {}),

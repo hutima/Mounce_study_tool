@@ -317,6 +317,8 @@ export function renderReview() {
       const status = runtime.marks[card.id];
       const progress = host.getWordProgress(card.id);
       const confidencePct = getConfidencePct(progress);
+      const directionMeta = runtime.directionMode === 'random' && card.reviewDirection
+        ? `<span style="display:block;color:var(--muted);font-size:12px">${card.reviewDirection === 'e2g' ? 'English → Greek' : 'Greek → English'}</span>` : '';
       const confidenceMeta = confidencePct === null ? 'confidence —' : `confidence ${confidencePct}%`;
       const srsMeta = runtime.spacedRepetition
         ? `<span style="display:block;color:var(--muted);font-size:12px">${progress.dueAt && progress.dueAt > Date.now() ? `due in ${formatRemainingForTable(progress.dueAt)}` : 'due now'} · seen ×${progress.seenCount || 0} · ${confidenceMeta}</span>`
@@ -325,7 +327,7 @@ export function renderReview() {
           : '';
       const returnBtn = `<button class="return-btn" title="Return this card to circulation now" onclick="returnSeenCardToDeck('${encodeURIComponent(card.id)}')">✕</button>`;
       listHtml += `<div class="review-item">
-        <span class="rg">${getCardReviewLeft(card)}${srsMeta}</span>
+        <span class="rg">${getCardReviewLeft(card)}${directionMeta}${srsMeta}</span>
         <span class="re">${getCardReviewRight(card)}<span style="display:block;color:var(--muted);font-size:12px">${getCardMetaLine(card)}</span></span>
         <span class="rb ${status || 'unsure'}">${status === 'known' ? '✓' : '○'}</span>
         ${returnBtn}
