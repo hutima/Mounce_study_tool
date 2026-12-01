@@ -518,6 +518,24 @@
   }
   .reset-actions-grid .ctrl-btn { width: 100%; text-align: center; }
 
+  /* Batch controls stay above the card, apart from Skip and ratings. */
+  .retention-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto 12px;
+  }
+  .retention-actions .ctrl-btn {
+    flex: 1 1 10rem;
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
   /* ── Card Area ── */
   .card-area {
     perspective: 1200px;
