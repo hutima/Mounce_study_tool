@@ -1,3 +1,4 @@
+import { sanitizeSchedules } from '../domain/grammar/parsing-practice.js';
 import { sanitizeRandomDirections } from '../domain/deck/direction.js';
 // State persistence: save/restore the runtime to localStorage, plus
 // JSON export/import (with the Transfer modal UI for paste/share/file-pick).
@@ -130,7 +131,8 @@ function sanitizeLemmaForms(input) {
     const seen = Math.max(0, Math.floor(Number(f.seen) || 0));
     if (!seen) return;
     const recent = sanitizeFormRecentList(f.recent, f.lastCorrect);
-    out[String(cardId)] = { seen, recent };
+    const srs = sanitizeSchedules(f.srs);
+    out[String(cardId)] = { seen, recent, ...(Object.keys(srs).length ? { srs } : {}) };
   });
   return out;
 }
@@ -313,6 +315,8 @@ export function buildPersistedStatePayload(options = {}) {
     parsingFlipMode: runtime.parsingFlipMode === true,
     parsingFlipCredit: runtime.parsingFlipCredit === true,
     parsingRetentionMode: runtime.parsingRetentionMode === true,
+    parsingSrsMode: runtime.parsingSrsMode === true,
+    parsingBatchSize: runtime.parsingBatchSize === 10 ? 10 : 20,
     parsingRetentionSessions: Retention.sanitizeSessions(runtime.parsingRetentionSessions),
     parsingLookup: runtime.parsingLookup,
     accentLookalikes: runtime.accentLookalikes,
@@ -433,6 +437,8 @@ function sanitizeImportedState(candidate) {
   state.parsingFlipMode = candidate.parsingFlipMode === true;
   state.parsingFlipCredit = candidate.parsingFlipCredit === true;
   state.parsingRetentionMode = candidate.parsingRetentionMode === true;
+  state.parsingSrsMode = candidate.parsingSrsMode === true;
+  state.parsingBatchSize = candidate.parsingBatchSize === 10 ? 10 : 20;
   state.parsingRetentionSessions = Retention.sanitizeSessions(candidate.parsingRetentionSessions);
   // Lookup mode (interactive paradigm reference) defaults to false (off).
   state.parsingLookup = !!candidate.parsingLookup;
@@ -941,7 +947,9 @@ export function getDeckStateKey(keys = runtime.selectedKeys, requiredFlag = runt
     hardVocabReviewMode: !!runtime.hardVocabReviewMode,
     ...(runtime.retentionMode && runtime.studyMode === 'vocab' ? { retentionMode: true } : {}),
     direction: host.getStudyStoreKey(),
+    ...(runtime.directionMode === 'random' && runtime.studyMode !== 'parsing' ? { mixedBankVersion: 2 } : {}),
     mode: runtime.studyMode,
+    ...(runtime.studyMode === 'parsing' && !runtime.parsingFlipMode ? { parsingRetentionMode: !!runtime.parsingRetentionMode, parsingSrsMode: !!runtime.parsingSrsMode, parsingBatchSize: runtime.parsingBatchSize === 10 ? 10 : 20 } : {}),
     ...(morphStep ? { morphStep } : {}),
     ...(runtime.studyMode === 'parsing' && runtime.parsingFlipMode ? { parsingFlipMode: true } : {})
   });
@@ -962,6 +970,7 @@ export function markActiveDeckRef() {
   runtime.activeDeckRef = {
     retentionMode: runtime.retentionMode && runtime.studyMode === 'vocab',
     parsingFlipMode: runtime.parsingFlipMode && runtime.studyMode === 'parsing',
+    parsingDrillMode: runtime.studyMode === 'parsing' && !runtime.parsingFlipMode && (runtime.parsingRetentionMode || runtime.parsingSrsMode),
     key: getDeckStateKey(runtime.selectedKeys, runtime.requiredOnly),
     selectedKeys: [...runtime.selectedKeys],
     currentSessionId: runtime.currentSession ? runtime.currentSession.id : null
@@ -970,7 +979,7 @@ export function markActiveDeckRef() {
 
 export function saveCurrentDeckStateToBank() {
   const ref = runtime.activeDeckRef;
-  if (ref?.retentionMode || ref?.parsingFlipMode) return; // dedicated queues own their lifecycle
+  if (ref?.retentionMode || ref?.parsingFlipMode || ref?.parsingDrillMode) return; // dedicated queues own their lifecycle
   if (!ref || !runtime.deck.length) return;
 
   runtime.deckStates[ref.key] = {
@@ -1140,6 +1149,10 @@ export function restoreState() {
     runtime.parsingFlipMode = saved.parsingFlipMode === true;
     runtime.parsingFlipCredit = saved.parsingFlipCredit === true;
     runtime.parsingRetentionMode = saved.parsingRetentionMode === true;
+    runtime.parsingSrsMode = saved.parsingSrsMode === true;
+    runtime.parsingBatchSize = saved.parsingBatchSize === 10 ? 10 : 20;
+    runtime.parsingDrillSession = null;
+    runtime.parsingDrillGradedCardId = null;
     runtime.parsingRetentionSessions = Retention.sanitizeSessions(saved.parsingRetentionSessions);
     runtime.parsingFlipSession = null;
     // Lookup mode (interactive paradigm reference; default false). The walk
@@ -1276,7 +1289,7 @@ export function restoreState() {
     // with the total due count (active + middle) would let the cursor and
     // the end-of-active splash bleed into the middle section after a
     // continue-session restore.
-    if (!runtime.spacedRepetition) {
+    if (!runtime.spacedRepetition && !(runtime.studyMode === 'parsing' && !runtime.parsingFlipMode && (runtime.parsingRetentionMode || runtime.parsingSrsMode))) {
       const unspacedMiddleSet = runtime.unspacedMiddleIds || new Set();
       runtime.activeDeckCount = runtime.originalDeck.filter(card => runtime.marks[card.id] !== 'known' && !unspacedMiddleSet.has(card.id)).length;
     }

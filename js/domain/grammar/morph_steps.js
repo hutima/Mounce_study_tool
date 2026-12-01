@@ -1201,7 +1201,7 @@ export function recordParadigmAttempt(stats, lemma, dimResults, formMeta) {
     const prevSeen = prior && Number.isFinite(prior.seen) ? prior.seen : 0;
     const priorRecent = Array.isArray(prior && prior.recent) ? prior.recent : [];
     const recent = priorRecent.concat([{ dims: { ...dimResults } }]).slice(-FORM_HISTORY_CAP);
-    entry.forms[formMeta.cardId] = { seen: prevSeen + 1, recent };
+    entry.forms[formMeta.cardId] = { ...prior, seen: prevSeen + 1, recent };
   }
 
   // Sliding window of raw attempts (drives the header pct + the in-card

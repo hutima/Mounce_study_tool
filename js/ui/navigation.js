@@ -118,6 +118,7 @@ function restoreModeSelection(mode) {
 }
 
 export function navigate(dir, options = {}) {
+  if (host.parsingDrillNavigate?.(dir)) return;
   if (host.parsingFlipNavigate?.(dir)) return;
   if (host.retentionNavigate?.(dir)) return;
   if (!runtime.deck.length) return;

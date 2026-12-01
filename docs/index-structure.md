@@ -237,7 +237,7 @@ Retention and parsing recognition shuffle individual forms at creation and at ea
 
 ## Parsing retention (v181)
 
-`parsingRetentionToggle`/`parsingRetentionBtn` and `pickParsingRetentionBtn` are visible only when parsing flip cards are active (the picker also requires retention enabled). Independent 20-form batches track Easy-cleared forms by root, chapter, and variant scope until 5 AM local time. Only practice queue state is saved; no proficiency grades. Normal and inferred parsing steps shuffle raw choices before producing aligned display labels.
+`parsingRetentionToggle`/`parsingRetentionBtn` are available in both regular and flip parsing; `pickParsingRetentionBtn` also requires retention enabled. Flip mode retains independent 20-form recognition batches. Regular parsing supports 10 or 20 forms and optional per-form SRS, described below. Flip practice remains ungraded unless Easy credit is enabled; regular parsing records its actual attempts. Normal and inferred parsing steps shuffle raw choices before producing aligned display labels.
 
 Retention eligibility now uses its own five-day timestamp history, shared across selection scopes within each direction. It ignores normal active/due status. New word/form groups are sampled uniformly at random; passed faces are excluded until five elapsed days after Easy. Daily batch refresh preserves this history.
 
@@ -251,4 +251,8 @@ Retention keeps the normal review statistics, due-by-day chart, sort controls, a
 
 ## Three-way card direction
 
-`directionToggle` is a tap-to-cycle button: Greek → English, English → Greek, Random. Random assigns a stable direction per word, shared by its virtual forms, and routes grades into the existing direction-specific histories. The choice and random assignments persist; retention's five-day exclusion follows the direction actually practiced. Parsing keeps its own separate controls.
+`directionToggle` is a tap-to-cycle button: Greek → English, English → Greek, Random. Random combines both directional decks, with independent due dates and grades stored under the existing word IDs. Virtual forms share a review round only within their direction; Greek-only stem drills stay single. New mixed banks replace the old one-direction assignments without changing saved progress; retention's five-day exclusion follows the direction actually practiced. Parsing keeps its own separate controls.
+
+## Regular parsing retention and SRS
+
+`parsingRetentionToggle` also enables random regular-parsing batches. `parsingBatchSizeRow` / `parsingBatchSizeSelect` choose 10 or 20 forms and appear only outside flip-card and Lookup modes. `parsingSrsToggle` / `parsingSrsBtn` opt into per-form SRS, default off. With SRS off the two-clean-attempt rule and five-day retention history remain; with SRS on due dates replace that cap and control retention eligibility. Chapter, focused/custom paradigms, direction, optional forms, and dimension filters scope selection. Saved legacy attempts remain canonical; optional schedules live under each form’s `srs`, keyed by direction and tested dimensions. Old forms without schedules start due. Batch progress saves immediately on completed parses while the summary remains visible until Next. Skips do not grade. Lookup and flip-card practice keep their existing grading behavior.

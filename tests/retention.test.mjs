@@ -269,8 +269,9 @@ test('replacement favors new words and fills a small pool without splitting fami
   assert.equal(getBatch(sessions, 'empty', families, () => false, Math.random, group, { replace: true }).ids.length, 0);
 });
 
-test('batch day rolls at 5 AM, independently of save time and reloads', () => {
+test('batch day rolls at 5 AM, independently of save time and reloads', t => {
   const at = (day, hour, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
+  t.mock.method(Date, 'now', () => at(25, 4, 59));
   const sessions = {};
   const batch = getBatch(sessions, 'deck', cards, card => card.due, () => 0, undefined, { now: at(24, 23) });
   const passed = batch.pending[0];

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { cardIsReversed, mixedDirectionStore, sanitizeRandomDirections } from '../js/domain/deck/direction.js';
+import { cardIsReversed, mixedDirectionStore } from '../js/domain/deck/review-identity.js';
+import { sanitizeRandomDirections } from '../js/domain/deck/direction.js';
 import { progressCardId } from '../js/domain/deck/filters.js';
 import { getBatch, rateBatch } from '../js/domain/deck/retention.js';
 
@@ -98,12 +99,13 @@ test('real progress lookup and card renderer agree on the assigned random direct
   for (const reversed of [true, false]) {
     runtime.randomDirections = {};
     cardIsReversed(runtime, 'word', progressCardId, () => reversed ? .1 : .9);
-    runtime.deck = runtime.originalDeck = [{ id: 'word', g: 'λόγος', e: 'word', sourceLabel: 'Ch. 1' }];
+    const queueId = reversed ? '@e2g:word' : '@g2e:word';
+    runtime.deck = runtime.originalDeck = [{ id: queueId, g: 'λόγος', e: 'word', sourceLabel: 'Ch. 1' }];
     ctx.renderCard();
     const html = elements.get('cardArea').innerHTML;
     const front = html.slice(html.indexOf('card-front'), html.indexOf('card-back'));
     assert.match(front, new RegExp(reversed ? '>English<' : '>Greek<'));
-    ctx.getWordProgress('word', { persist: true }).seenCount = 7;
+    ctx.getWordProgress(queueId, { persist: true }).seenCount = 7;
     assert.equal(runtime.globalWordProgress[reversed ? 'e2g' : 'g2e'].word.seenCount, 7);
   }
 });

@@ -30,7 +30,7 @@ export function isBatchCurrent(batch, now = Date.now()) {
   return !!batch && (batch.dayKey || getUnspacedArchiveDayKey(batch.savedAt || now)) === getUnspacedArchiveDayKey(now);
 }
 
-export function getBatch(sessions, key, cards, eligible, random = Math.random, groupKey = card => card.id, { replace = false, now = Date.now(), excludeCleared = false, directionForCard = null } = {}) {
+export function getBatch(sessions, key, cards, eligible, random = Math.random, groupKey = card => card.id, { replace = false, now = Date.now(), excludeCleared = false, directionForCard = null, historyCardId = id => id, batchSize = BATCH_SIZE, ignoreHistory = false } = {}) {
   let direction = 'shared';
   try { direction = JSON.parse(key).direction || 'shared'; } catch (_) {}
   const history = sessions.__history__ ||= { ids: [], pending: [], passedAt: {}, savedAt: 0 };
@@ -38,7 +38,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
   for (const [id, ts] of Object.entries(history.passedAt)) {
     if (!Number.isFinite(ts) || ts <= now - WINDOW_MS || ts > now) delete history.passedAt[id];
   }
-  const historyId = id => JSON.stringify([directionForCard ? directionForCard(id) : direction, id]);
+  const historyId = id => JSON.stringify([directionForCard ? directionForCard(id) : direction, historyCardId(id)]);
   // Migrate saved retention clears; never infer passes from SRS/normal marks.
   for (const [scope, prior] of Object.entries(sessions)) {
     if (scope === '__history__') continue;
@@ -49,7 +49,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
       history.passedAt[historyId(id)] ||= prior.savedAt;
     }
   }
-  const recent = id => history.passedAt[historyId(id)] > now - WINDOW_MS;
+  const recent = id => !ignoreHistory && history.passedAt[historyId(id)] > now - WINDOW_MS;
   const allowed = new Set(cards.map(card => card.id));
   const groups = new Map();
   const byId = new Map();
@@ -91,7 +91,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
     // Sample new words first, then fill from the old batch if the eligible
     // pool is small. A word's virtual faces always travel together.
     const selected = [];
-    const size = Math.min(BATCH_SIZE, pool.length);
+    const size = Math.min(batchSize === 10 ? 10 : BATCH_SIZE, pool.length);
     for (let i = 0; i < size; i++) {
       const j = i + Math.floor(random() * (pool.length - i));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -107,6 +107,7 @@ export function getBatch(sessions, key, cards, eligible, random = Math.random, g
   batch.history = history.passedAt;
   batch.historyPrefix = direction;
   batch.directionForCard = directionForCard;
+  batch.historyCardId = historyCardId;
   batch.historyVersion = 1;
   batch.dayKey ||= getUnspacedArchiveDayKey(now);
   batch.savedAt = now;
@@ -133,7 +134,7 @@ export function rateBatch(batch, outcome, random = Math.random, now = Date.now()
   if (!Array.isArray(batch.roundRemaining)) batch.roundRemaining = [...batch.pending];
   const id = batch.pending.shift();
   if (id === undefined) return;
-  if (outcome === 'easy' && batch.history) batch.history[JSON.stringify([batch.directionForCard ? batch.directionForCard(id) : batch.historyPrefix, id])] = now;
+  if (outcome === 'easy' && batch.history) batch.history[JSON.stringify([batch.directionForCard ? batch.directionForCard(id) : batch.historyPrefix, batch.historyCardId ? batch.historyCardId(id) : id])] = now;
   batch.roundRemaining = batch.roundRemaining.filter(other => other !== id && batch.pending.includes(other));
   if (outcome !== 'easy') batch.pending.push(id);
   if (!batch.roundRemaining.length && batch.pending.length) shufflePending(batch, random, id);

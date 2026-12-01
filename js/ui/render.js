@@ -180,6 +180,7 @@ export function renderCard() {
   }
 
   if (!runtime.deck.length) {
+    if (host.renderParsingDrillComplete?.(area)) return;
     if (host.renderRetentionComplete?.(area)) return;
     let emptyMessage;
     if (host.isParsingMode()) {
