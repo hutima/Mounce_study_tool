@@ -113,6 +113,7 @@ function buildDueHistogramBars() {
   const COL_NOW = 0, COL_TODAY = 1;
   const COL_OVERFLOW = MAX_DAY + 1;           // index of the "14d+" bucket
   const counts = new Array(COL_OVERFLOW + 1).fill(0);
+  const retention = runtime.retentionMode && runtime.studyMode === 'vocab';
   const sessionCount = (runtime.activeDeckCount || 0) + (runtime.middleDeckCount || 0);
   const sessionIds = new Set((runtime.deck || []).slice(0, sessionCount).map(c => c.id));
   let total = 0;
@@ -121,7 +122,9 @@ function buildDueHistogramBars() {
     const p = host.getWordProgress(card.id);
     total += 1;
     let col;
-    if (sessionIds.has(card.id)) {
+    // Retention samples independently of SRS. Show the full deck's actual
+    // schedule here, including unseen/due words outside the current batch.
+    if (retention ? (!p.dueAt || p.dueAt <= now) : sessionIds.has(card.id)) {
       col = COL_NOW;                          // active + middle = the current session
     } else {
       // Deferred (not in the session). Bucket by CALENDAR day from today's
@@ -226,7 +229,10 @@ export function renderReview() {
   // is built from the same active+middle set, so the stat, the "Due later"
   // remainder, and the chart agree.
   const histData = runtime.spacedRepetition ? buildDueHistogramBars() : null;
-  const sessionDueCount = inDeckCount + middleCount;
+  const retention = runtime.retentionMode && runtime.studyMode === 'vocab';
+  const sessionDueCount = retention
+    ? (runtime.spacedRepetition ? (histData?.dueNow || 0) : Math.max(totalCount - host.getKnownCount(), 0))
+    : inDeckCount + middleCount;
   const laterCount = runtime.spacedRepetition
     ? Math.max(totalCount - sessionDueCount, 0)
     : host.getKnownCount();
