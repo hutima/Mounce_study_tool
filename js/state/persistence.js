@@ -1,3 +1,4 @@
+import { sanitizeRandomDirections } from '../domain/deck/direction.js';
 // State persistence: save/restore the runtime to localStorage, plus
 // JSON export/import (with the Transfer modal UI for paste/share/file-pick).
 //
@@ -282,6 +283,8 @@ export function buildPersistedStatePayload(options = {}) {
     requiredOnlyDefaultedV1: true,
     srsIntervalCapAlignedV1: true,
     directionToGreek: runtime.directionToGreek,
+    directionMode: runtime.directionMode,
+    randomDirections: sanitizeRandomDirections(runtime.randomDirections),
     spacedRepetition: runtime.spacedRepetition,
     spacedByMode: runtime.spacedByMode,
     spacingCadence: runtime.spacingCadence,
@@ -368,6 +371,8 @@ function sanitizeImportedState(candidate) {
   state.shuffled = candidate.shuffled !== false;
   state.requiredOnly = false; // retired toggle — always off (see runtime.js)
   state.directionToGreek = !!candidate.directionToGreek;
+  state.directionMode = ['forward', 'reverse', 'random'].includes(candidate.directionMode) ? candidate.directionMode : state.directionToGreek ? 'reverse' : 'forward';
+  state.randomDirections = sanitizeRandomDirections(candidate.randomDirections);
   state.spacedRepetition = candidate.spacedRepetition !== false;
   state.spacedByMode = sanitizeSpacedByMode(candidate.spacedByMode, candidate.spacedRepetition);
   state.spacingCadence = sanitizeSpacingCadence(candidate.spacingCadence);
@@ -1076,6 +1081,9 @@ export function restoreState() {
     runtime.selectedKeys = Array.isArray(saved.selectedKeys) ? sortSetKeys(saved.selectedKeys.map(String)) : [];
     runtime.requiredOnly = false; // retired toggle — always off (see runtime.js)
     runtime.directionToGreek = !!saved.directionToGreek;
+    runtime.directionMode = ['forward', 'reverse', 'random'].includes(saved.directionMode) ? saved.directionMode : runtime.directionToGreek ? 'reverse' : 'forward';
+    runtime.directionToGreek = runtime.directionMode === 'reverse';
+    runtime.randomDirections = sanitizeRandomDirections(saved.randomDirections);
     runtime.spacedRepetition = saved.spacedRepetition !== false;
     runtime.hardVocabReviewMode = !!saved.hardVocabReviewMode;
     runtime.retentionMode = saved.retentionMode === true;

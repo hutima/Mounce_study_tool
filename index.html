@@ -19,11 +19,11 @@ update that doc in the same commit. Line numbers in the doc are approximate.
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mounce Greek">
-<link rel="manifest" href="manifest.json?v=184">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=184">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=184">
+<link rel="manifest" href="manifest.json?v=185">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=185">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=185">
 <title>Mounce BBG Greek — Flashcards</title>
-<link rel="stylesheet" href="styles.css?v=184">
+<link rel="stylesheet" href="styles.css?v=185">
 <script>
 (function(){
   try {
@@ -188,9 +188,9 @@ update that doc in the same commit. Line numbers in the doc are approximate.
         <span class="toggle-switch" id="irregularCards_mi_Btn" aria-hidden="true"></span>
       </button>
     </details>
-    <button class="toggle-label" id="directionToggle" type="button" role="switch" aria-checked="false" onclick="toggleDirection()" title="Card direction. Off shows the Greek first (you recall the English meaning); on shows the English first (you recall the Greek form).">
-      <span class="toggle-text">Eng → Gk</span>
-      <span class="toggle-switch" id="directionBtn" aria-hidden="true"></span>
+    <button class="toggle-label" id="directionToggle" type="button" onclick="toggleDirection()" title="Tap to cycle: Greek → English, English → Greek, Random.">
+      <span class="toggle-text">Greek → English</span>
+      <span id="directionBtn" aria-hidden="true">↻</span>
     </button>
     <button class="toggle-label" id="spacedToggle" type="button" role="switch" aria-checked="false" onclick="toggleSpacedRepetition()" title="Spaced review. On schedules each card by how well you know it and only resurfaces it when it's due; off is a plain flip-through deck you mark until it's cleared.">
       <span class="toggle-text">Spaced review</span>
@@ -1066,48 +1066,48 @@ update that doc in the same commit. Line numbers in the doc are approximate.
   </div>
 </div>
 
-<script defer src="js/data/words.js?v=184"></script>
-<script defer src="js/data/morphology.js?v=184"></script>
-<script defer src="js/data/lemma_inventory.js?v=184"></script>
-<script defer src="js/data/supplemental.js?v=184"></script>
-<script defer src="js/data/grammar.js?v=184"></script>
-<script defer src="js/data/supplementals/mounce_paradigms.js?v=184"></script>
-<script defer src="js/data/supplementals/stem_change_drills.js?v=184"></script>
-<script defer src="js/data/supplementals/second_aorist_flip.js?v=184"></script>
-<script defer src="js/data/supplementals/liquid_future_flip.js?v=184"></script>
-<script defer src="js/data/supplementals/w3_aorist_passive_flip.js?v=184"></script>
-<script defer src="js/data/supplementals/w3_perfect_active_flip.js?v=184"></script>
-<script defer src="js/data/supplementals/w4_mi_verb_principal_parts_flip.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_01.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_02.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_03.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_04.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_05.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_06.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_07.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_08.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_09.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_10.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_11.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_12.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_13.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_14.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_15.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_16.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_17.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_18.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_19.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_20.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_21.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_22.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_23.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_24.js?v=184"></script>
-<script defer src="js/data/advanced/advanced_25.js?v=184"></script>
-<script defer src="js/data/nt_book_vocab.js?v=184"></script>
-<script defer src="js/data/reader.js?v=184"></script>
-<script defer src="js/data/reader_verse_literals.js?v=184"></script>
-<script defer src="js/data/reader_translations.js?v=184"></script>
-<script defer src="js/logic/pos_logic.js?v=184"></script>
-<script type="module" src="js/app/main.js?v=184"></script>
+<script defer src="js/data/words.js?v=185"></script>
+<script defer src="js/data/morphology.js?v=185"></script>
+<script defer src="js/data/lemma_inventory.js?v=185"></script>
+<script defer src="js/data/supplemental.js?v=185"></script>
+<script defer src="js/data/grammar.js?v=185"></script>
+<script defer src="js/data/supplementals/mounce_paradigms.js?v=185"></script>
+<script defer src="js/data/supplementals/stem_change_drills.js?v=185"></script>
+<script defer src="js/data/supplementals/second_aorist_flip.js?v=185"></script>
+<script defer src="js/data/supplementals/liquid_future_flip.js?v=185"></script>
+<script defer src="js/data/supplementals/w3_aorist_passive_flip.js?v=185"></script>
+<script defer src="js/data/supplementals/w3_perfect_active_flip.js?v=185"></script>
+<script defer src="js/data/supplementals/w4_mi_verb_principal_parts_flip.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_01.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_02.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_03.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_04.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_05.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_06.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_07.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_08.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_09.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_10.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_11.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_12.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_13.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_14.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_15.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_16.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_17.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_18.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_19.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_20.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_21.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_22.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_23.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_24.js?v=185"></script>
+<script defer src="js/data/advanced/advanced_25.js?v=185"></script>
+<script defer src="js/data/nt_book_vocab.js?v=185"></script>
+<script defer src="js/data/reader.js?v=185"></script>
+<script defer src="js/data/reader_verse_literals.js?v=185"></script>
+<script defer src="js/data/reader_translations.js?v=185"></script>
+<script defer src="js/logic/pos_logic.js?v=185"></script>
+<script type="module" src="js/app/main.js?v=185"></script>
 </body>
 </html>

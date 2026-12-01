@@ -248,3 +248,7 @@ Retention eligibility now uses its own five-day timestamp history, shared across
 ## Retention progress panel
 
 Retention keeps the normal review statistics, due-by-day chart, sort controls, and last-seen word list. In-deck counts reflect the current batch; due counts and the chart reflect the full selected deck's normal schedule. Parsing recognition with retention uses the normal per-paradigm statistics. Batch completion stays in the progress bar above the card.
+
+## Three-way card direction
+
+`directionToggle` is a tap-to-cycle button: Greek → English, English → Greek, Random. Random assigns a stable direction per word, shared by its virtual forms, and routes grades into the existing direction-specific histories. The choice and random assignments persist; retention's five-day exclusion follows the direction actually practiced. Parsing keeps its own separate controls.

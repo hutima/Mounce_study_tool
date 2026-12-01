@@ -773,7 +773,10 @@ export function toggleIrregularCards(tag) {
 }
 
 export function toggleDirection() {
-  runtime.directionToGreek = !runtime.directionToGreek;
+  const current = runtime.directionMode === 'random' ? 'random' : runtime.directionToGreek ? 'reverse' : 'forward';
+  runtime.directionMode = current === 'forward' ? 'reverse' : current === 'reverse' ? 'random' : 'forward';
+  runtime.directionToGreek = runtime.directionMode === 'reverse';
+  if (runtime.directionMode === 'random' && !runtime.retentionMode) runtime.randomDirections = {};
   host.clearSpacedUndoSnapshot();
   host.ensureDirectionalStores();
   runtime.marks = host.getDirectionalMarksStore();
