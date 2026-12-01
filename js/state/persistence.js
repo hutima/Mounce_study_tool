@@ -1,3 +1,4 @@
+import { encodeBackupState, decodeBackupState } from './backup-format.js';
 import { sanitizeSchedules } from '../domain/grammar/parsing-practice.js';
 import { sanitizeRandomDirections } from '../domain/deck/direction.js';
 // State persistence: save/restore the runtime to localStorage, plus
@@ -22,7 +23,6 @@ import {
   STORAGE_KEY,
   CONSENT_STORAGE_KEY,
   PROGRESS_EXPORT_FORMAT,
-  PROGRESS_EXPORT_VERSION,
   EXPORT_MAX_DECK_STATE_ENTRIES
 } from './store.js';
 import { isAnalyticsModalOpen, isDisclaimerModalOpen } from '../ui/modals.js';
@@ -615,24 +615,27 @@ function buildProgressExportPayload() {
       durationMs: liveSession.durationMs,
       interactionCount: liveSession.interactionCount || 0
     };
-    if (!appState.appUsageStats.studySessionHistory) appState.appUsageStats.studySessionHistory = [];
-    appState.appUsageStats.studySessionHistory.push(sessionSnapshot);
+    // The persisted payload aliases the live history array. Append to a copy
+    // so repeated exports cannot record the same open session into live history.
+    appState.appUsageStats.studySessionHistory = [
+      ...(appState.appUsageStats.studySessionHistory || []), sessionSnapshot
+    ];
   }
 
   return {
     format: PROGRESS_EXPORT_FORMAT,
-    version: PROGRESS_EXPORT_VERSION,
+    version: 3,
+    app: 'mounce',
     exportedAt: new Date().toISOString(),
     disclaimerAccepted: storage.getItem(CONSENT_STORAGE_KEY) === 'accepted',
-    summary: summarizePersistedState(appState),
-    appState
+    appState: encodeBackupState(appState)
   };
 }
 
 function createProgressExportBundle() {
   const payload = buildProgressExportPayload();
   if (!payload) return null;
-  const jsonText = JSON.stringify(payload, null, 2);
+  const jsonText = JSON.stringify(payload);
   const stamp = payload.exportedAt.slice(0, 19).replace(/[:T]/g, '-');
   return {
     payload,
@@ -806,15 +809,21 @@ export async function exportProgressJson() {
 // Throws when the payload is not a recognizable progress export.
 function importProgressFromJsonText(rawText, options = {}) {
   const parsed = JSON.parse(String(rawText || '{}'));
-  const wrappedState = parsed?.format === PROGRESS_EXPORT_FORMAT && isPlainObject(parsed.appState)
+  if (parsed?.format && parsed.format !== PROGRESS_EXPORT_FORMAT) throw new Error('This backup belongs to another app.');
+  if (parsed?.app && parsed.app !== 'mounce') throw new Error('This backup belongs to another app.');
+  if (parsed?.format && (!Number.isInteger(parsed.version) || parsed.version < 1 || parsed.version > 3)) {
+    throw new Error('Unsupported backup version. Update the app before importing.');
+  }
+  if (parsed?.format && parsed.version === 3 && (parsed.app !== 'mounce' || parsed.appState?.encoding !== 'string-table-v1')) {
+    throw new Error('Invalid version 3 backup.');
+  }
+  const wrappedState = decodeBackupState(parsed?.format === PROGRESS_EXPORT_FORMAT && isPlainObject(parsed.appState)
     ? parsed.appState
-    : parsed;
+    : parsed);
   const disclaimerAccepted = parsed?.format === PROGRESS_EXPORT_FORMAT
     ? !!parsed.disclaimerAccepted
     : !!options.disclaimerAccepted;
-  const summary = parsed?.format === PROGRESS_EXPORT_FORMAT && isPlainObject(parsed.summary)
-    ? parsed.summary
-    : summarizePersistedState(wrappedState);
+  const summary = summarizePersistedState(wrappedState);
 
   // Reject unrecognizable payloads before asking for confirmation. This is a
   // shape check only (mirrors sanitizeImportedState's gate) — the full
