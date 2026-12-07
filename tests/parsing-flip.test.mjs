@@ -231,21 +231,32 @@ test('parsing retention saves 20-form batches, cleared forms, and independent ro
   assert.equal(JSON.stringify([runtime.paradigmStepStats, runtime.globalWordProgress, runtime.globalWordMarks, runtime.appGamification]), stats);
 });
 
-test('normal and inferred parsing options shuffle with aligned display labels', () => {
-  const math = Object.create(Math); math.random = () => 0.5;
-  const context = vm.createContext({ Math: math });
+test('normal and inferred parsing choices keep a fixed order with aligned labels', () => {
   const source = readFileSync(new URL('../js/domain/grammar/morph_steps.js', import.meta.url), 'utf8').replaceAll('export ', '');
-  vm.runInContext(source, context);
-  const canonical = ['nominative', 'genitive', 'dative', 'accusative', 'vocative'];
-  const steps = context.buildMorphSteps({ kind: 'morph', lemma: 'λόγος', parsedAnswer: 'nominative singular masculine' }, { case: canonical }, { maxChapter: 36 });
-  const step = steps.find(s => s.key === 'case');
-  assert.ok(step);
-  assert.notDeepEqual(Array.from(step.choices), canonical);
-  assert.equal(step.displayChoices[step.choices.indexOf(step.correct)], step.displayCorrect);
-  assert.deepEqual([...step.choices].sort(), [...canonical].sort());
-  const inferred = context.buildInferredStep('case', { case: canonical });
-  assert.notDeepEqual(Array.from(inferred.choices), canonical);
-  assert.equal(inferred.choices.length, inferred.displayChoices.length);
+  for (const random of [0, 0.5, 0.99]) {
+    const math = Object.create(Math); math.random = () => random;
+    const context = vm.createContext({ Math: math });
+    vm.runInContext(source, context);
+    const pools = {
+      person: ['third', 'first', 'second'],
+      case: ['dative', 'genitive', 'accusative', 'vocative', 'nominative']
+    };
+    const cards = [
+      { lemma: 'λύω', parsedAnswer: 'present active indicative third person plural', dimension: 'person', expected: ['first', 'second', 'third'] },
+      { lemma: 'λόγος', parsedAnswer: 'nominative singular masculine', dimension: 'case', expected: ['nominative', 'genitive', 'dative', 'accusative', 'vocative'] }
+    ];
+    for (const { dimension, expected, ...card } of cards) {
+      const steps = context.buildMorphSteps({ kind: 'morph', ...card }, pools, { maxChapter: 36 });
+      const step = steps.find(s => s.key === dimension);
+      assert.deepEqual(Array.from(step.choices), expected);
+      assert.equal(step.displayChoices[step.choices.indexOf(step.correct)], step.displayCorrect);
+      const inferred = context.buildInferredStep(dimension, pools);
+      assert.deepEqual(Array.from(inferred.choices), expected);
+      assert.deepEqual(Array.from(inferred.displayChoices), expected.map(value => dimension === 'person' ? value + ' person' : value));
+    }
+    const imperative = context.buildInferredStep('person', pools, { mood: 'imperative' });
+    assert.deepEqual(Array.from(imperative.choices), ['second', 'third']);
+  }
 });
 
 
