@@ -57,7 +57,7 @@ test('enabling more virtual forms expands the same batch without sampling new ba
 
 function loadRetentionFlow(spacedRepetition, deckCards = cards) {
   const source = readFileSync(new URL('../js/app/main.js', import.meta.url), 'utf8');
-  const start = source.indexOf('function isRetentionActive()');
+  const start = source.indexOf('function isQuizRetentionActive()');
   const end = source.indexOf('function buildStudyDeck(', start);
   const elements = new Map();
   const scheduled = new Set();

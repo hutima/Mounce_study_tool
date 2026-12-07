@@ -166,7 +166,7 @@ import {
 
 // Domain — Deck
 import { isChapterKey, isAdvancedKey, sortSetKeys, sourceHint, expandSessionSets } from '../domain/deck/ordering.js';
-import { getSelectedVocabCards, getSelectedGrammarCards, getAllVocabKeys, getAllChapterKeys,
+import { getSelectedVocabCards, getSelectedGrammarCards, filterHardVocabCards, getAllVocabKeys, getAllChapterKeys,
          getAllVocabCards, getAllGrammarCards, getChapterVocabCards, expandIrregularCards, irregularEnabledTags, isIrregularCardEnabled, IRREGULAR_CARD_CONFIGS, progressCardId, derivedCardFaceKey,
          getCardReviewLeft, getCardReviewRight, getCardMetaLine, getCardAuxLine } from '../domain/deck/filters.js';
 
@@ -446,6 +446,10 @@ configureProgress({
     .map((p) => p.lemma)
 });
 configureRender({
+  isQuizRetentionActive: () => isQuizRetentionActive(),
+  isQuizParsingCard: (card) => isQuizParsingCard(card),
+  getQuizParsingScope: () => [String(getParsingChapter())],
+  renderQuizRetentionComplete: (area) => renderQuizRetentionComplete(area),
   renderParsingDrillComplete: (area) => renderParsingDrillComplete(area),
   renderRetentionComplete: (area) => renderRetentionComplete(area),
   saveState: () => saveState(),
@@ -474,7 +478,7 @@ configureRender({
   // present-values truth reflects the whole paradigm (e.g. ἐγώ/σύ has only
   // 1st/2nd person regardless of which forms the user has mastered/excluded).
   getFocusedParadigmAllCards: (card) => {
-    if (!isParsingMode()) return [];
+    if (!isParsingMode() && !isQuizParsingCard(card)) return [];
     // When the deck mixes paradigms — the global shuffle-all toggle, or a
     // category "shuffle all of type" selection — the gap-detection pool must
     // key off the CURRENT card's own lemma, since morphFocusedParadigm holds a
@@ -518,6 +522,7 @@ configureSelectors({
   markActiveDeckRef: () => markActiveDeckRef(),
   saveState: () => saveState(),
   canAccessGrammarUi: () => canAccessGrammarUi(),
+  isQuizRetentionActive: () => isQuizRetentionActive(),
   isMorphStepByStepActive: () => isParsingMode(),
   getFocusedParadigmCards: () => {
     if (!isParsingMode()) return null;
@@ -525,6 +530,8 @@ configureSelectors({
   }
 });
 configureNavigation({
+  isQuizRetentionActive: () => isQuizRetentionActive(),
+  toggleQuizRetentionSrs: () => toggleQuizRetentionSrs(),
   parsingDrillNavigate: (dir) => parsingDrillNavigate(dir),
   parsingFlipNavigate: (dir) => parsingFlipNavigate(dir),
   parsingFlipMark: (outcome) => parsingFlipMark(outcome),
@@ -698,7 +705,7 @@ const CONFIRMED_CARD_RANDOM_RETURN_FLIP_ODDS = 50;
 
 
 function isMorphologyMode() {
-  return runtime.studyMode === 'morph';
+  return runtime.studyMode === 'morph' && !isQuizRetentionActive();
 }
 
 // Parsing is its own top-level study mode (separate from Grammar). Grammar
@@ -782,7 +789,7 @@ function resetMorphStepState() {
 // back to the union across modes so the student's "max effective chapter"
 // reflects their highest point in the course.
 function getAggregateSelectionKeys() {
-  if (isParsingMode()) {
+  if (isParsingMode() || isQuizRetentionActive()) {
     return [String(getParsingChapter())];
   }
   const union = new Set((runtime.selectedKeys || []).map(String));
@@ -993,7 +1000,7 @@ function gradedAnsweredStepKeys(steps, answers) {
 }
 
 function undoMorphologyStep() {
-  if (!isParsingMode()) return;
+  if (!isParsingMode() && !isQuizParsingCard()) return;
   const card = runtime.deck[runtime.currentIdx];
   const state = runtime.morphStepState;
   if (!card || !state || !Array.isArray(state.history) || !state.history.length) return;
@@ -1049,7 +1056,7 @@ function undoMorphologyStep() {
 // usage timers — parsing mode is explicitly off-the-record per the in-card
 // "Stats not affected" label.
 function answerMorphologyStep(choiceIdx) {
-  if (!isParsingMode()) return;
+  if (!isParsingMode() && !isQuizParsingCard()) return;
   if (maybeRefreshRetentionDay()) return;
   const card = runtime.deck[runtime.currentIdx];
   if (!card || !runtime.morphStepState || runtime.morphStepState.completed) return;
@@ -1193,7 +1200,7 @@ function detectParadigmGap(state, card) {
 
 
 function skipMorphologyStep() {
-  if (!isParsingMode()) return;
+  if (!isParsingMode() && !isQuizParsingCard()) return;
   if (maybeRefreshRetentionDay()) return;
   const card = runtime.deck[runtime.currentIdx];
   if (!card || !runtime.morphStepState || runtime.morphStepState.completed) return;
@@ -1232,7 +1239,7 @@ let morphGiveUpShieldUntil = 0;
 // stays off the record in Mounce, so (unlike duff) this does NOT call
 // noteStudyInteraction().
 function giveUpMorphologyStep() {
-  if (!isParsingMode()) return;
+  if (!isParsingMode() && !isQuizParsingCard()) return;
   if (maybeRefreshRetentionDay()) return;
   const card = runtime.deck[runtime.currentIdx];
   if (!card || !runtime.morphStepState || runtime.morphStepState.completed) return;
@@ -1261,7 +1268,7 @@ function giveUpMorphologyStep() {
 // (navigate), which steps the parsing cursor linearly — the same path the
 // forward walk uses; we deliberately do NOT set morphPendingAdvance.
 function answerParsingReverseChoice(choiceIdx) {
-  if (!isParsingMode() || !runtime.parsingReverse) return;
+  if ((!isParsingMode() && !isQuizParsingCard()) || !runtime.parsingReverse) return;
   if (maybeRefreshRetentionDay()) return;
   const card = runtime.deck[runtime.currentIdx];
   if (!card || runtime.morphAnswerState.answered) return;
@@ -1487,6 +1494,7 @@ function resetLookup() {
 }
 
 function getModeDescription() {
+  if (isQuizRetentionActive()) return 'Quiz Retention';
   if (isMorphologyMode()) return 'Grammar Quiz';
   if (isParsingMode()) return 'Step-by-step Parsing';
   if (isReaderMode()) return 'Reader';
@@ -2054,7 +2062,7 @@ function syncToggleButtons() {
   if (shuffleSwitch)   shuffleSwitch.classList.toggle('on',   !!runtime.shuffled);
   if (requiredSwitch)  requiredSwitch.classList.toggle('on',  !!runtime.requiredOnly);
   if (directionSwitch) directionSwitch.textContent = '↻';
-  if (spacedSwitch)    spacedSwitch.classList.toggle('on',    !!runtime.spacedRepetition);
+  if (spacedSwitch)    spacedSwitch.classList.toggle('on', isQuizRetentionActive() ? runtime.quizRetentionSrs !== false : !!runtime.spacedRepetition);
   // Spacing cadence (inverted toggle): ON = intensive (2-month course),
   // OFF = relaxed (8-month, the default for new users — they pick it on the
   // first-launch consent gate). Old/returning users keep intensive via their
@@ -2149,7 +2157,7 @@ function syncToggleButtons() {
   if (shuffleToggle)   shuffleToggle.setAttribute('aria-checked',   runtime.shuffled ? 'true' : 'false');
   if (requiredToggle)  requiredToggle.setAttribute('aria-checked',  runtime.requiredOnly ? 'true' : 'false');
   if (directionToggle) directionToggle.removeAttribute('aria-checked');
-  if (spacedToggle)    spacedToggle.setAttribute('aria-checked',    runtime.spacedRepetition ? 'true' : 'false');
+  if (spacedToggle)    spacedToggle.setAttribute('aria-checked', String(isQuizRetentionActive() ? runtime.quizRetentionSrs !== false : !!runtime.spacedRepetition));
   if (hardReviewToggle) hardReviewToggle.setAttribute('aria-checked', runtime.hardVocabReviewMode ? 'true' : 'false');
   if (splitSelectionToggle) splitSelectionToggle.setAttribute('aria-checked', runtime.splitSelection ? 'true' : 'false');
   if (selfCheckToggle) selfCheckToggle.setAttribute('aria-checked', (runtime.morphSelfCheck && isMorphologyMode()) ? 'true' : 'false');
@@ -2211,6 +2219,15 @@ function syncToggleButtons() {
 
 function syncLayoutVisibility() {
   const flipActive = isParsingFlipActive();
+  const quizRetention = isQuizRetentionActive();
+  const quizToggle = document.getElementById('quizRetentionToggle');
+  if (quizToggle) {
+    quizToggle.style.display = runtime.studyMode === 'morph' ? 'flex' : 'none';
+    quizToggle.setAttribute('aria-checked', String(quizRetention));
+  }
+  document.getElementById('quizRetentionBtn')?.classList.toggle('on', quizRetention);
+  const quizProgress = document.getElementById('quizRetentionProgress');
+  if (quizProgress) quizProgress.hidden = !quizRetention;
   const retentionShuffle = document.getElementById('shuffleRetentionBtn');
   if (retentionShuffle) retentionShuffle.style.display = isRetentionActive() && runtime.selectedKeys.length ? '' : 'none';
   const retentionPicker = document.getElementById('pickNewRetentionBtn');
@@ -2328,6 +2345,8 @@ function syncLayoutVisibility() {
   if (accentLookalikeToggle) accentLookalikeToggle.style.display = (isParsingMode() && runtime.parsingReverse && !lookupActive) ? 'flex' : 'none';
   // Spaced repetition writes confidence stats — parsing mode is explicitly
   // off-the-record, so the toggle is irrelevant there and gets hidden.
+  const spacedText = spacedToggle?.querySelector('.toggle-text');
+  if (spacedText) spacedText.textContent = quizRetention ? 'SRS' : 'Spaced review';
   if (spacedToggle) spacedToggle.style.display = (reviewDeckMode && !isParsingMode()) ? 'flex' : 'none';
   if (dailyResetToggle) dailyResetToggle.style.display = (reviewDeckMode && !runtime.spacedRepetition && runtime.studyMode === 'vocab') ? 'flex' : 'none';
   if (modeGroup) modeGroup.style.display = canAccessGrammarUi() ? 'inline-flex' : 'none';
@@ -2408,6 +2427,24 @@ function syncLayoutVisibility() {
     if (nextBtn) { nextBtn.textContent = 'Pass →'; nextBtn.classList.remove('spaced-again', 'nav-next-as-reset'); }
   } else if (markRow) markRow.classList.remove('recognition-marks');
 
+  if (quizRetention) {
+    const hasCard = !!runtime.deck[runtime.currentIdx];
+    const stepCard = isQuizParsingCard() && !runtime.parsingFlipMode;
+    for (const el of [prevBtn, undoBtn, navResetBtn, fastForwardRow, resetActionsSection, reviewShell,
+      directionToggle, shuffleToggle, splitSelectionToggle]) {
+      if (el) el.style.display = 'none';
+    }
+    if (navRow) navRow.style.display = hasCard ? 'flex' : 'none';
+    if (markRow) markRow.style.display = hasCard && !stepCard ? 'flex' : 'none';
+    if (nextBtn) {
+      nextBtn.textContent = stepCard && runtime.quizRetentionSession?.answered ? 'Next →'
+        : isQuizParsingCard() ? 'Skip card →' : 'Again →';
+      nextBtn.classList.toggle('spaced-again', !isQuizParsingCard());
+      nextBtn.classList.remove('nav-next-as-reset');
+    }
+  }
+
+
   if (isRetentionActive()) {
     // Keep navigation inside the fixed batch and leave the review clock alone.
     for (const el of [prevBtn, undoBtn, navResetBtn, fastForwardRow, resetActionsSection, spacedToggle, dailyResetToggle, shuffleToggle]) {
@@ -2449,7 +2486,7 @@ function noteStudyInteraction(now = Date.now()) {
   noteStudyInteractionForStats(usage, {
     now,
     documentHidden: document.hidden,
-    hasSelectedCards: runtime.selectedKeys.length > 0,
+    hasSelectedCards: runtime.selectedKeys.length > 0 || (isQuizRetentionActive() && runtime.deck.length > 0),
     studyIdleMs: STUDY_IDLE_MS,
     studySessionBreakMs: STUDY_SESSION_BREAK_MS,
     maxStudySessionHistory: MAX_STUDY_SESSION_HISTORY
@@ -2595,7 +2632,7 @@ function maybeAutoResetUnspacedArchivesAndRefresh() {
   const didClear = maybeAutoResetUnspacedArchives();
   if (!didClear) return;
   if (!runtime.selectedKeys.length) return;
-  if (runtime.spacedRepetition || isMorphologyMode()) return;
+  if (runtime.spacedRepetition || runtime.studyMode === 'morph') return;
   runtime.deck = buildStudyDeck(runtime.originalDeck);
   runtime.currentIdx = 0;
   runtime.isFlipped = false;
@@ -2634,6 +2671,7 @@ function applyUnspacedSharedSchedule(card, outcome, _reviewedAt = Date.now()) {
 // ── Card selection wrapper (state-coupled) ──
 
 function getSelectedCards(keys) {
+  if (isQuizRetentionActive()) return []; // The two retention queues supply their own cards.
   if (isMorphologyMode()) {
     const cards = getSelectedGrammarCards(keys);
     if (runtime.directionMode === 'random') return reviewCards(cards, 'random', 'morph');
@@ -2677,7 +2715,7 @@ function getSelectedCards(keys) {
 // false-positive.
 function applyExcludeKnownMorphsFilter(cards) {
   if (!Array.isArray(cards) || !cards.length) { runtime.parsingAllMastered = false; return cards || []; }
-  if (!runtime.parsingFlipMode && (runtime.parsingSrsMode || runtime.parsingRetentionMode)) { runtime.parsingAllMastered = false; return cards; }
+  if (!runtime.parsingFlipMode && (runtime.parsingSrsMode || runtime.parsingRetentionMode || isQuizRetentionActive())) { runtime.parsingAllMastered = false; return cards; }
   if (!runtime.excludeKnownMorphs) { runtime.parsingAllMastered = false; return cards; }
   const stats = runtime.paradigmStepStats || {};
   const enabledDims = getEnabledParsingDims();
@@ -2708,7 +2746,7 @@ function buildFilteredFocusedParadigmCards() {
     includeOptional: !!runtime.includeOptionalForms,
     optionalFilters: runtime.optionalFormFilters,
     dimValueFilters: runtime.dimValueFilters,
-    includeSyncretic: isParsingFlipActive()
+    includeSyncretic: isParsingFlipActive() || (isQuizRetentionActive() && runtime.parsingFlipMode)
   };
   // "Custom paradigm set" wins over everything else: pool only the paradigms the
   // user has ticked, shuffled together. (Mutually exclusive with shuffle-all,
@@ -3372,6 +3410,14 @@ function refreshParsingDueForms() {
   refreshParsingDrill();
 }
 function recordParsingDrillAttempt(card, results) {
+  if (isQuizParsingCard(card)) {
+    const clear = runtime.quizRetentionSrs
+      ? recordQuizParsingSchedule(card, results)?.dueAt > Date.now()
+      : isLemmaFormKnown(runtime.paradigmStepStats, card.lemma, card.id, getEnabledParsingDims());
+    rateQuizParsingCard(clear ? 'easy' : 'again');
+    runtime.quizRetentionSession.answered = true;
+    return;
+  }
   if (!isParsingDrillActive() || runtime.parsingDrillGradedCardId === card.id) return;
   const scheduled = runtime.parsingSrsMode
     ? ParsingPractice.recordSchedule(runtime.paradigmStepStats, card, parsingScheduleKey(), results, runtime.spacingCadence)
@@ -3508,7 +3554,7 @@ function pickParsingRetentionBatch() {
   }
 }
 
-function buildParsingFlipDeck(cards, options = {}) {
+function getParsingRecognitionCards(cards) {
   const forms = new Map();
   for (const card of cards || []) {
     const key = `${card.lemma}‖${String(card.form || '').normalize('NFC')}`;
@@ -3518,8 +3564,11 @@ function buildParsingFlipDeck(cards, options = {}) {
       entry.recognitionAnswers.push(card);
     }
   }
-  const pool = [...forms.values()].filter(card => !card.recognitionAnswers.some(parsingFlipPassed));
-  const ordered = shuffleArray(pool);
+  return [...forms.values()].filter(card => !card.recognitionAnswers.some(parsingFlipPassed));
+}
+
+function buildParsingFlipDeck(cards, options = {}) {
+  const ordered = shuffleArray(getParsingRecognitionCards(cards));
   if (runtime.parsingRetentionMode) {
     runtime.parsingRetentionSessions ||= {};
     const batch = Retention.getBatch(runtime.parsingRetentionSessions, parsingRetentionKey(), ordered,
@@ -3620,14 +3669,187 @@ function renderParsingFlipReview() {
   return true;
 }
 
+function isQuizRetentionActive() {
+  return runtime.studyMode === 'morph' && runtime.quizRetention === true;
+}
+
+function isQuizParsingCard(card = runtime.deck[runtime.currentIdx]) {
+  return isQuizRetentionActive() && card?.kind === 'morph';
+}
+
+function toggleQuizRetention() {
+  if (runtime.studyMode !== 'morph') return;
+  saveCurrentDeckStateToBank();
+  runtime.quizRetention = !runtime.quizRetention;
+  loadDeckFromKeys(runtime.selectedKeys, runtime.currentSession?.id);
+}
+
+function toggleQuizRetentionSrs() {
+  runtime.quizRetentionSrs = runtime.quizRetentionSrs === false;
+  syncToggleButtons();
+  saveState();
+}
+
+// Deck selection and vocabulary SRS use the same context as the Vocab tab.
+function withQuizVocabContext(overrides, run) {
+  const fields = { studyMode: 'vocab', ...overrides };
+  const previous = Object.fromEntries(Object.keys(fields).map(key => [key, runtime[key]]));
+  Object.assign(runtime, fields);
+  try {
+    return run();
+  } finally {
+    Object.assign(runtime, previous);
+  }
+}
+
+function getQuizVocabSource() {
+  const keys = runtime.splitSelection ? runtime.modeSelections.vocab?.selectedKeys || [] : runtime.selectedKeys;
+  return withQuizVocabContext({ retentionMode: true, selectedKeys: keys, originalDeck: [], spacedRepetition: runtime.quizRetentionSrs }, () => {
+    const selected = getSelectedCards(keys).filter(card => !runtime.requiredOnly || card.required);
+    const cards = runtime.hardVocabReviewMode ? filterHardVocabCards(selected, getDirectionalProgressStore()) : selected;
+    const sourceKey = getDeckStateKey(keys, runtime.requiredOnly, runtime.spacedByMode.vocab);
+    runtime.originalDeck = cards;
+    const batch = keys.length
+      ? retentionBatch({ key: sourceKey }, isCardDue)
+      : null;
+    return { cards, batch };
+  });
+}
+
+function quizParsingScheduleKey() {
+  return runtime.parsingFlipMode ? `recognition:${parsingScheduleKey()}` : parsingScheduleKey();
+}
+
+function recordQuizParsingSchedule(card, results) {
+  return ParsingPractice.recordSchedule(runtime.paradigmStepStats, card, quizParsingScheduleKey(), results, runtime.spacingCadence, Date.now(), runtime.parsingFlipMode);
+}
+
+function buildQuizRetentionDeck() {
+  const { cards: vocabCards, batch: vocabBatch } = getQuizVocabSource();
+  const parsingPool = buildFilteredFocusedParadigmCards().filter(card => card.dimensional !== false);
+  const parsingCards = runtime.parsingFlipMode ? getParsingRecognitionCards(parsingPool) : parsingPool;
+  const key = runtime.parsingFlipMode ? parsingRetentionKey() : parsingDrillKey();
+  const scheduleKey = quizParsingScheduleKey();
+  runtime.parsingRetentionSessions ||= {};
+  const parsingBatch = Retention.getBatch(runtime.parsingRetentionSessions, key, parsingCards,
+    card => !runtime.quizRetentionSrs || ParsingPractice.isDue(runtime.paradigmStepStats, card, scheduleKey),
+    Math.random, card => card.id, {
+      batchSize: runtime.parsingFlipMode ? 20 : runtime.parsingBatchSize,
+      ignoreHistory: !!runtime.quizRetentionSrs,
+      excludeCleared: true
+    });
+  runtime.originalDeck = parsingPool; // Reverse parsing draws distractors from the source scope.
+  runtime.quizRetentionSession = {
+    vocabCards, vocabBatch, parsingBatch,
+    vocabById: new Map(vocabCards.map(card => [card.id, card])),
+    parsingById: new Map(parsingCards.map(card => [card.id, card]))
+  };
+  setQuizRetentionQueue();
+}
+
+function setQuizRetentionQueue(afterCard) {
+  const { vocabBatch, parsingBatch, vocabById, parsingById } = runtime.quizRetentionSession;
+  const vocab = (vocabBatch?.pending || []).map(id => vocabById.get(id)).filter(Boolean);
+  const parsing = parsingBatch.pending.map(id => parsingById.get(id)).filter(Boolean);
+  const preferVocab = !afterCard || isQuizParsingCard(afterCard);
+  const first = preferVocab ? vocab : parsing;
+  const second = preferVocab ? parsing : vocab;
+  // Alternate the source queue heads without changing the order inside either batch.
+  runtime.deck = [];
+  for (let i = 0; i < Math.max(first.length, second.length); i++) {
+    if (first[i]) runtime.deck.push(first[i]);
+    if (second[i]) runtime.deck.push(second[i]);
+  }
+  runtime.activeDeckCount = runtime.deck.length;
+  runtime.currentIdx = 0;
+  runtime.middleDeckCount = 0;
+  runtime.unspacedMiddleCount = 0;
+  runtime.unspacedPendingRecycle = false;
+  runtime.isFlipped = false;
+  runtime.quizRetentionSession.answered = false;
+  resetMorphStepState();
+  resetMorphAnswerState();
+}
+
+function refreshQuizRetention(afterCard) {
+  setQuizRetentionQueue(afterCard);
+  renderCard();
+  renderProgress();
+  saveState();
+}
+
+function rateQuizParsingCard(outcome) {
+  const batch = runtime.quizRetentionSession.parsingBatch;
+  if (outcome === 'easy') batch.cleared = [...new Set([...(batch.cleared || []), batch.pending[0]])];
+  Retention.rateBatch(batch, outcome);
+}
+
+function markQuizRetentionCard(outcome) {
+  if (maybeRefreshRetentionDay()) return true;
+  const card = runtime.deck[0];
+  if (!card) return true;
+  const parsing = isQuizParsingCard(card);
+  if (parsing && !runtime.parsingFlipMode) return true;
+
+  noteStudyInteraction();
+  const rated = outcome === 'easy' ? 'easy' : outcome === 'pass' ? 'pass' : 'again';
+  if (parsing) {
+    if (runtime.parsingFlipCredit && rated === 'easy') recordFlipParsingPass(card);
+    if (runtime.quizRetentionSrs) {
+      const credit = rated === 'easy' ? 1 : rated === 'pass' ? .75 : 0;
+      recordQuizParsingSchedule(card, { recognition: credit });
+    }
+    rateQuizParsingCard(rated);
+  } else {
+    const { vocabCards, vocabBatch } = runtime.quizRetentionSession;
+    withQuizVocabContext({
+      originalDeck: vocabCards, spacedRepetition: runtime.quizRetentionSrs,
+      marks: runtime.marks, spacedActiveIds: runtime.spacedActiveIds
+    }, () => {
+      if (runtime.quizRetentionSrs) applySpacedReview(card, rated);
+      else recordStudyOutcome(card.id, rated === 'easy' ? 'known' : rated === 'pass' ? 'pass' : 'review');
+    });
+    Retention.rateBatch(vocabBatch, rated);
+  }
+  refreshQuizRetention(card);
+  return true;
+}
+
+function navigateQuizRetention(dir) {
+  if (dir < 0 || maybeRefreshRetentionDay()) return true;
+  const card = runtime.deck[0];
+  if (!card) return true;
+  if (!isQuizParsingCard(card)) return markQuizRetentionCard('again');
+  if (!runtime.quizRetentionSession.answered) rateQuizParsingCard('skip');
+  refreshQuizRetention(card);
+  return true;
+}
+
+function renderQuizRetentionComplete(area) {
+  if (!isQuizRetentionActive() || runtime.deck.length) return false;
+  const { vocabBatch, parsingBatch } = runtime.quizRetentionSession || {};
+  const hadCards = vocabBatch?.ids.length || parsingBatch?.ids.length;
+  area.innerHTML = `<div class="empty-state"><strong>${hadCards ? 'Retention batches complete' : 'No cards ready for review'}</strong>
+    <p>Open Vocab or Parsing to choose another batch.</p></div>`;
+  return true;
+}
+
+function renderQuizRetentionProgress() {
+  const { vocabBatch, parsingBatch } = runtime.quizRetentionSession || {};
+  const vocabLeft = vocabBatch?.pending.length || 0;
+  const parsingLeft = parsingBatch?.pending.length || 0;
+  const text = document.getElementById('quizRetentionProgress');
+  if (text) text.textContent = `${vocabLeft} vocab left · ${parsingLeft} parsing left`;
+  return true;
+}
+
 function isRetentionActive() {
   return runtime.retentionMode && runtime.studyMode === 'vocab';
 }
 
-function retentionBatch(options) {
-  const key = getDeckStateKey();
+function retentionBatch({ key = getDeckStateKey(), ...options } = {}, eligible = () => true) {
   return Retention.getBatch(runtime.retentionSessions, key, runtime.originalDeck,
-    () => true,
+    eligible,
     Math.random, card => progressCardId(card.id), { ...options,
       ...(runtime.directionMode === 'random' ? { directionForCard: id => cardIsReversed(runtime, id, progressCardId) ? 'e2g' : 'g2e', historyCardId: id => reviewIdentity(id).id } : {}) });
 }
@@ -3731,6 +3953,12 @@ function pickNewRetentionBatch() {
 }
 
 function maybeRefreshRetentionDay() {
+  if (isQuizRetentionActive() && runtime.quizRetentionSession &&
+      !Retention.isBatchCurrent(runtime.quizRetentionSession.parsingBatch)) {
+    buildQuizRetentionDeck();
+    refreshQuizRetention();
+    return true;
+  }
   if (runtime.studyMode === "parsing" && !runtime.parsingFlipMode && runtime.parsingRetentionMode && !runtime.parsingLookup
     && runtime.parsingDrillSession && !Retention.isBatchCurrent(runtime.parsingDrillSession)) {
     refreshParsingDueForms();
@@ -3750,6 +3978,7 @@ function maybeRefreshRetentionDay() {
 }
 
 function retentionMark(outcome) {
+  if (isQuizRetentionActive()) return markQuizRetentionCard(outcome);
   if (!isRetentionActive()) return false;
   if (maybeRefreshRetentionDay()) return true;
   const batch = retentionBatch();
@@ -3773,6 +4002,7 @@ function retentionMark(outcome) {
 }
 
 function retentionNavigate(dir) {
+  if (isQuizRetentionActive()) return navigateQuizRetention(dir);
   if (!isRetentionActive()) return false;
   // Retention navigation records the same negative review as the Hard button.
   // retentionMark also handles day rollover and empty/completed batches.
@@ -3791,6 +4021,7 @@ function renderRetentionComplete(area) {
 }
 
 function renderRetentionProgress() {
+  if (isQuizRetentionActive()) return renderQuizRetentionProgress();
   const pickButton = document.getElementById('pickNewRetentionBtn');
   if (pickButton) pickButton.style.display = isRetentionActive() && runtime.selectedKeys.length ? '' : 'none';
   if (!isRetentionActive()) return false;
@@ -3808,12 +4039,17 @@ function renderRetentionProgress() {
 }
 
 function renderRetentionReview() {
+  if (isQuizRetentionActive()) return true; // The two source modes own their review panels.
   // Use the standard statistics, due chart, and last-seen word list.
   // Batch completion is already shown in the progress bar above the card.
   return false;
 }
 
 function buildStudyDeck(cards, options = {}) {
+  if (isQuizRetentionActive()) {
+    buildQuizRetentionDeck();
+    return runtime.deck;
+  }
   if (isParsingMode() && !isParsingFlipActive() && (runtime.parsingRetentionMode || runtime.parsingSrsMode)) return buildParsingDrillDeck(cards);
   if (isParsingFlipActive()) return buildParsingFlipDeck(cards);
   if (isRetentionActive()) return buildRetentionDeck();
@@ -4507,6 +4743,7 @@ function reshuffleUpcomingCards() {
 }
 
 function maybeReturnKnownCardToActivePile() {
+  if (isQuizRetentionActive()) return false;
   if (isParsingMode()) return false;
   if (isRetentionActive()) return false;
   if (runtime.spacedRepetition || isMorphologyMode() || KNOWN_CARD_RANDOM_RETURN_FLIP_ODDS <= 0) return false;
@@ -4646,6 +4883,7 @@ installKeyboardShortcuts({
 //  leave the page rendered-but-unclickable.
 // ═══════════════════════════════════════════════════════
 const GLOBAL_CLICK_HANDLERS = {
+  toggleQuizRetention,
   toggleRetentionMode, nextRetentionBatch, pickNewRetentionBatch, shuffleRetentionCards,
   toggleParsingSrsMode, setParsingBatchSize, refreshParsingDueForms,
   toggleParsingFlipMode, parsingFlipMark, restartParsingFlip, toggleParsingRetentionMode, pickParsingRetentionBatch, toggleParsingFlipCredit,

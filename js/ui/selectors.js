@@ -574,6 +574,7 @@ export function buildAdvancedSelector() {
 
 // Shared empty-state path used when a deselect leaves no selected keys.
 function clearAndRenderEmpty() {
+  if (host.isQuizRetentionActive?.()) return loadDeckFromKeys([]);
   // Deselecting everything is a "new session" event for the unspaced flow:
   // wipe the archive marks for the cards we were just studying so the next
   // selection starts fresh.
@@ -780,7 +781,7 @@ export function loadDeckFromKeys(keys, sessionId = null, options = {}) {
   // session-selection callers pass clearUnspacedMarks: true for that. Spaced
   // mode is intentionally exempt; it derives behaviour from SRS progress, not
   // these marks.
-  if (options.clearUnspacedMarks && !runtime.spacedRepetition) {
+  if (options.clearUnspacedMarks && !runtime.spacedRepetition && !host.isQuizRetentionActive?.()) {
     const directionalMarks = host.getDirectionalMarksStore();
     (runtime.originalDeck || []).forEach(card => {
       if (card && card.id) delete directionalMarks[card.id];

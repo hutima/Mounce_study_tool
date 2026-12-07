@@ -24,7 +24,7 @@ function harness() {
     isParsingMode: () => runtime.studyMode === 'parsing', getSelectedVocabCards: () => cards,
     irregularEnabledTags: () => [], getVariantCycleInfo: () => null, isParsingFlipActive: () => false, isRetentionActive: () => false,
     shuffleArray: list => list.reverse(), avoidHeadCollision() {}, SESSION_IDLE_RESET_MS: 18000000 });
-  install(ctx, ['getDirectionKey', 'getStudyStoreKey', 'ensureDirectionalStores', 'getDirectionalMarksStore', 'getDirectionalProgressStore', 'getWordProgress', 'getSelectedCards', 'isCardDue', 'sortCardsByDue', 'buildStudyDeck']);
+  install(ctx, ['isQuizRetentionActive', 'getDirectionKey', 'getStudyStoreKey', 'ensureDirectionalStores', 'getDirectionalMarksStore', 'getDirectionalProgressStore', 'getWordProgress', 'getSelectedCards', 'isCardDue', 'sortCardsByDue', 'buildStudyDeck']);
   runtime.originalDeck = ctx.getSelectedCards([]);
   runtime.marks = ctx.getDirectionalMarksStore();
   runtime.deck = ctx.buildStudyDeck(runtime.originalDeck);
