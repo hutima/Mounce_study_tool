@@ -37,7 +37,7 @@ function harness(size = 20, srs = false, cards = Array.from({ length: 80 }, (_, 
     document: { getElementById(id) { if (!elements.has(id)) elements.set(id, { style: {}, textContent: '', classList: { toggle() {} }, setAttribute() {} }); return elements.get(id); } }
   });
   vm.runInContext(main.slice(main.indexOf('function isRegularParsing()'), main.indexOf('function isParsingFlipActive()')), ctx);
-  for (const name of ['maybeRefreshRetentionDay', 'finalizeMorphStepAttempt', 'recordParsingReverseAttempt', 'answerMorphologyStep', 'syncParsingRetentionControls', 'applyExcludeKnownMorphsFilter']) vm.runInContext(fn(main, name), ctx);
+  for (const name of ['isQuizRetentionActive', 'isQuizParsingCard', 'maybeRefreshRetentionDay', 'finalizeMorphStepAttempt', 'recordParsingReverseAttempt', 'answerMorphologyStep', 'syncParsingRetentionControls', 'applyExcludeKnownMorphsFilter']) vm.runInContext(fn(main, name), ctx);
   runtime.deck = ctx.buildParsingDrillDeck(cards);
   const grade = (results = { tense: 1, voice: 1 }) => {
     const card = runtime.deck[0];

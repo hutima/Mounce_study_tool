@@ -76,6 +76,9 @@ export const runtime = {
 
   // ── Study mode / morphology answer state ────────────────────────────
   studyMode: 'vocab',
+  quizRetention: false,
+  quizRetentionSrs: true,
+  quizRetentionSession: null,
   morphSelfCheck: false,
   morphAnswerState: { answered: false, revealed: false, selfRated: false, selectedIndex: -1, isCorrect: null, skipped: false },
   morphPendingAdvance: false,

@@ -169,7 +169,7 @@ export function renderCard() {
   // the split vocab/grammar case: switching to the side with no selection used
   // to surface the other side's cards (e.g. grammar cards in an empty vocab
   // deck) because the deck was never cleared.
-  if (!runtime.selectedKeys.length) {
+  if (!runtime.selectedKeys.length && !host.isQuizRetentionActive?.()) {
     renderChooseSessionEmptyState();
     return;
   }
@@ -180,6 +180,7 @@ export function renderCard() {
   }
 
   if (!runtime.deck.length) {
+    if (host.renderQuizRetentionComplete?.(area)) return;
     if (host.renderParsingDrillComplete?.(area)) return;
     if (host.renderRetentionComplete?.(area)) return;
     let emptyMessage;
@@ -280,14 +281,19 @@ export function renderCard() {
     return;
   }
 
-  document.getElementById('markRow').style.display = host.isMorphologyMode() ? 'none' : 'flex';
   const card = runtime.deck[runtime.currentIdx];
+  const quizParsing = host.isQuizParsingCard?.(card);
+  if (quizParsing && runtime.parsingFlipMode) {
+    renderParsingFlipCard(area);
+    return;
+  }
+  document.getElementById('markRow').style.display = (host.isMorphologyMode() || host.isParsingMode() || quizParsing) ? 'none' : 'flex';
 
   // Parsing mode always uses the step-by-step renderer for dimensional cards.
   // Stem-change recall cards ("what is the aorist of βάλλω?") have
   // card.dimensional === false; those fall through to the standard MC
   // renderer below regardless of mode.
-  if (host.isMorphCard(card) && host.isParsingMode() && card.dimensional !== false) {
+  if (host.isMorphCard(card) && (host.isParsingMode() || quizParsing) && card.dimensional !== false) {
     // Tally this display for orderParsingPool's fewest-shown-first ordering.
     // The id guard inside the hook means the walk's many re-renders count once.
     host.noteParsingCardShown(card.id);
@@ -700,10 +706,11 @@ function ensureStepStateForCard(card) {
   // Build a chapter-gated distractor pool so MC choices never include
   // tenses/moods/cases the textbook hasn't introduced by the user's max
   // selected chapter (e.g. no "pluperfect" while Ch ≤ 24).
-  const accessibleCards = getAccessibleMorphCards(runtime.selectedKeys);
+  const keys = host.isQuizParsingCard?.(card) ? host.getQuizParsingScope() : runtime.selectedKeys;
+  const accessibleCards = getAccessibleMorphCards(keys);
   const accessiblePools = computeAccessibleDimensionPools(accessibleCards);
   const multiGenderLemmas = buildMultiGenderLemmas(accessibleCards);
-  const levels = deriveSelectionLevels(runtime.selectedKeys || []);
+  const levels = deriveSelectionLevels(keys || []);
   // Values the focused paradigm actually carries per dimension, from its full
   // (unfiltered) pool. Lets answerMorphologyStep cut the walk off when a pick
   // names a value the paradigm structurally lacks — e.g. "third person" for
@@ -1641,7 +1648,8 @@ function resolveFormForPickedDims(card, steps, pickedValues, autoFilledDims) {
     // currently has access to. Stops voice-distinguished forms (m/p,
     // passive — chapter 15+) from leaking into a chapter-3 student's
     // feedback for λύω.
-    const accessibleCards = getAccessibleMorphCards(runtime.selectedKeys);
+    const keys = host.isQuizParsingCard?.(card) ? host.getQuizParsingScope() : runtime.selectedKeys;
+    const accessibleCards = getAccessibleMorphCards(keys);
     candidates = matchPool(buildLemmaFormToAnswerFromCards(card.lemma, accessibleCards));
   }
   if (!candidates.length) {

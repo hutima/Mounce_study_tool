@@ -38,9 +38,16 @@ export function isDue(stats, card, key, now = Date.now()) {
   return !(getSchedule(stats, card, key)?.dueAt > now);
 }
 
-export function recordSchedule(stats, card, key, results, cadenceId, now = Date.now()) {
-  const form = stats?.byLemma?.[card?.lemma]?.forms?.[card?.id];
+export function recordSchedule(stats, card, key, results, cadenceId, now = Date.now(), createForm = false) {
   const values = Object.values(results || {}).filter(Number.isFinite).map(n => Math.max(0, Math.min(1, n)));
+  if (createForm && values.length && card?.lemma && card?.id) {
+    // Self-rated recognition can be scheduled without recording a parsing attempt.
+    const lemmas = stats.byLemma ||= {};
+    const lemma = lemmas[card.lemma] ||= { attempts: [], forms: {} };
+    const forms = lemma.forms ||= {};
+    forms[card.id] ||= { seen: 0, recent: [] };
+  }
+  const form = stats?.byLemma?.[card?.lemma]?.forms?.[card?.id];
   if (!form || !values.length) return null;
   form.srs = sanitizeSchedules(form.srs);
   const prior = form.srs[key];

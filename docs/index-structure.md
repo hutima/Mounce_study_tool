@@ -269,3 +269,12 @@ review as Hard through `retentionMark('again')`, in both spaced and unspaced
 vocabulary retention. It repeats the card in the current batch and creates no
 five-day pass. Backward navigation, empty batches and rollover do not manufacture
 reviews. Parsing navigation/Pass keeps its existing behavior.
+
+## Quiz Retention (cache v191)
+
+The Quiz-only `quizRetentionToggle` replaces grammar questions with the pending
+cards from the saved Vocab and Parsing retention batches. It alternates the
+source queues and keeps each source's selection and parsing format. The existing
+spaced-review switch controls Quiz Retention's own SRS preference, which defaults
+on. `quizRetentionProgress` shows how many cards remain from each source. Reviews
+update the source queues so progress resumes across tabs and reloads.
