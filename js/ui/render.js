@@ -1297,10 +1297,13 @@ const ASPECT_ALTERNATE_LABELS = {
 function renderMorphStepCurrent(state, card) {
   const step = state.steps[state.stepIdx];
   if (!step) return '';
+  const answerRevealed = !step.inferred && state.revealedDimensions?.[step.key];
   const choiceButtons = step.displayChoices.map((label, idx) => {
+    const highlighted = answerRevealed && step.choices[idx] === step.correct;
+    const disabled = answerRevealed && !highlighted;
     const alt = step.key === 'aspect' ? ASPECT_ALTERNATE_LABELS[step.choices[idx]] : '';
     const altHtml = alt ? `<span class="choice-btn-alt">${escapeHtml(alt)}</span>` : '';
-    return `<button class="choice-btn" type="button" onclick="answerMorphologyStep(${idx})">${escapeHtml(label)}${altHtml}</button>`;
+    return `<button class="choice-btn${highlighted ? ' revealed-answer' : ''}" type="button" ${highlighted ? 'aria-describedby="parsingRevealPrompt"' : ''} ${disabled ? 'disabled' : ''} onclick="answerMorphologyStep(${idx})">${escapeHtml(label)}${altHtml}</button>`;
   }).join('');
   const note = stepReinforcementNote(step, card);
   const noteHtml = note
@@ -1313,7 +1316,9 @@ function renderMorphStepCurrent(state, card) {
       <div class="morph-choices">${choiceButtons}</div>
       ${noteHtml}
       <div class="morph-dontknow-row">
-        <button class="ctrl-btn morph-dontknow-btn" type="button" onclick="skipMorphologyStep()">I don't know</button>
+        ${answerRevealed
+          ? '<span id="parsingRevealPrompt" class="morph-reveal-prompt">Choose the highlighted answer to continue.</span>'
+          : `<button class="ctrl-btn morph-dontknow-btn" type="button" onclick="skipMorphologyStep()">I don't know</button>`}
         <button class="ctrl-btn morph-giveup-btn" type="button" onclick="giveUpMorphologyStep()">I give up</button>
       </div>
       ${renderMorphUndoRow(state)}
@@ -2418,7 +2423,7 @@ function renderParsingReverseCard(area, card) {
   const enabledDims = host.getEnabledParsingDims();
   const parseLine = reverseParseLine(card, enabledDims);
   const { options, correctForm, lookalikeNote } = ensureReverseChoices(card);
-  const answered = runtime.morphAnswerState.answered;
+  const { answered, answerRevealed } = runtime.morphAnswerState;
   const selectedIdx = runtime.morphAnswerState.selectedIndex;
 
   // Identify by the dictionary lemma, not the paradigm set's principal-parts
@@ -2429,17 +2434,22 @@ function renderParsingReverseCard(area, card) {
 
   const choiceButtons = options.map((form, idx) => {
     const classes = ['choice-btn', 'choice-btn-greek'];
+    const highlighted = answerRevealed && form === correctForm;
+    const disabled = answered || (answerRevealed && !highlighted);
+    if (highlighted) classes.push('revealed-answer');
     if (answered) {
       if (form === correctForm) classes.push('correct');
       if (idx === selectedIdx && form !== correctForm) classes.push('incorrect');
     }
-    return `<button class="${classes.join(' ')}" type="button" ${answered ? 'disabled' : ''} onclick="answerParsingReverseChoice(${idx})">${escapeHtml(form)}</button>`;
+    return `<button class="${classes.join(' ')}" type="button" ${highlighted ? 'aria-describedby="parsingRevealPrompt"' : ''} ${disabled ? 'disabled' : ''} onclick="answerParsingReverseChoice(${idx})">${escapeHtml(form)}</button>`;
   }).join('');
 
   const dontKnowHtml = answered
     ? ''
     : `<div class="morph-dontknow-row">
-         <button class="ctrl-btn morph-dontknow-btn" type="button" onclick="answerParsingReverseChoice(-1)">I don't know</button>
+         ${answerRevealed
+           ? '<span id="parsingRevealPrompt" class="morph-reveal-prompt">Choose the highlighted answer to continue.</span>'
+           : `<button class="ctrl-btn morph-dontknow-btn" type="button" onclick="answerParsingReverseChoice(-1)">I don't know</button>`}
        </div>`;
 
   let resultHtml = '';
