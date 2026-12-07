@@ -1228,6 +1228,7 @@ function renderMorphStepBreadcrumb(state) {
     // student shouldn't see "wrong" on mood before they've committed
     // to the dynamic person that completes their parse.
     else if (answer && (step.inferred || answer.deferred)) cls += ' neutral';
+    else if (answer?.answerRevealed) cls += ' revealed';
     // Once complete, colour by the recorded credit so the breadcrumb matches
     // the summary: full (incl. an undo floored back to full) → green, partial
     // 0.75 → yellow, the small undo-recovery credit → amber, 0 → red.
@@ -2030,6 +2031,13 @@ function renderMorphStepSummary(card, state) {
     // "<dim> reattempted" note. `pickCorrect` is the literal correctness of the
     // final pick (used to decide whether a correction arrow is useful);
     // `correct` is the graded verdict, which an undo forces to false.
+    if (answer?.answerRevealed) {
+      return `
+        <div class="morph-step-summary-row morph-step-revealed">
+          <span class="morph-step-summary-dim">${escapeHtml(step.label)}</span>
+          <span class="morph-step-summary-pick">${escapeHtml(step.displayCorrect)} (revealed)</span>
+        </div>`;
+    }
     const forcedWrong = !!(state.forcedWrong && state.forcedWrong[step.key]);
     const pickCorrect = !!(answer && answer.isCorrect);
     // Colour/mark by the RECORDED credit (stashed by finalizeMorphStepAttempt)
@@ -2438,10 +2446,10 @@ function renderParsingReverseCard(area, card) {
     const disabled = answered || (answerRevealed && !highlighted);
     if (highlighted) classes.push('revealed-answer');
     if (answered) {
-      if (form === correctForm) classes.push('correct');
+      if (form === correctForm && !answerRevealed) classes.push('correct');
       if (idx === selectedIdx && form !== correctForm) classes.push('incorrect');
     }
-    return `<button class="${classes.join(' ')}" type="button" ${highlighted ? 'aria-describedby="parsingRevealPrompt"' : ''} ${disabled ? 'disabled' : ''} onclick="answerParsingReverseChoice(${idx})">${escapeHtml(form)}</button>`;
+    return `<button class="${classes.join(' ')}" type="button" ${highlighted && !answered ? 'aria-describedby="parsingRevealPrompt"' : ''} ${disabled ? 'disabled' : ''} onclick="answerParsingReverseChoice(${idx})">${escapeHtml(form)}</button>`;
   }).join('');
 
   const dontKnowHtml = answered
@@ -2465,8 +2473,10 @@ function renderParsingReverseCard(area, card) {
     const lookalikeHtml = lookalikeNote
       ? `<div class="morph-step-ambig-note"><span class="morph-step-ambig-label">Accent / breathing</span> ${escapeHtml(lookalikeNote)}</div>`
       : '';
-    resultHtml = `<div class="morph-result ${isCorrect ? 'correct' : 'incorrect'}">
-        <div class="morph-result-title">${isCorrect ? 'Correct' : 'Not quite'}</div>
+    const resultClass = answerRevealed ? 'revealed' : (isCorrect ? 'correct' : 'incorrect');
+    const resultTitle = answerRevealed ? 'Answer revealed' : (isCorrect ? 'Correct' : 'Not quite');
+    resultHtml = `<div class="morph-result ${resultClass}">
+        <div class="morph-result-title">${resultTitle}</div>
         <div class="morph-result-body">${escapeHtml(parseLine)} = ${escapeHtml(correctForm)}</div>
         <div class="morph-result-meta">${escapeHtml(card.lemma || '')}${card.family ? ` · ${escapeHtml(card.family)}` : ''}</div>
         ${glossLine}
