@@ -1490,7 +1490,7 @@
      hover border with no interaction. Touch devices can't truly hover, so
      skipping this rule there both fixes the phantom selection and is correct. */
   @media (hover: hover) {
-    .choice-btn:hover:not(:disabled) {
+    .choice-btn:hover:not(:disabled, .revealed-answer) {
       border-color: var(--gold-dim);
       background: #1e2030;
     }
@@ -1508,6 +1508,18 @@
     opacity: 0.75;
   }
 
+  .choice-btn.revealed-answer {
+    background: #f8dc7c;
+    border-color: #ad7916;
+    color: #372705;
+  }
+  .revealed-answer .choice-btn-alt {
+    color: inherit;
+  }
+  .morph-reveal-prompt {
+    color: var(--gold-light);
+    font-size: calc(13px * var(--text-scale));
+  }
   .choice-btn.correct {
     border-color: #3a5a42;
     background: rgba(74,122,90,0.18);
@@ -3706,7 +3718,7 @@
   /* See the hover-capability note on .choice-btn above — same iOS sticky-hover
      fix, applied to the light theme's choice-button hover tint. */
   @media (hover: hover) {
-    html[data-theme="light"] .choice-btn:hover:not(:disabled) {
+    html[data-theme="light"] .choice-btn:hover:not(:disabled, .revealed-answer) {
       background: #f5eddc;
     }
   }
