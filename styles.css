@@ -1646,6 +1646,16 @@
     color: var(--gold-light);
   }
 
+  .morph-result.revealed {
+    background: rgba(201,168,76,0.16);
+    border: 1px solid var(--gold);
+    color: var(--gold-light);
+  }
+
+  .morph-step-summary-row.morph-step-revealed .morph-step-summary-pick {
+    color: var(--gold-light);
+  }
+
   .morph-result-title {
     font-family: var(--font-display);
     font-size: calc((11px) * var(--text-scale));
@@ -2325,6 +2335,7 @@
   }
   /* Partial composite pick (one value of a multi-value form) — yellow,
      accepted but not full. Distinct from the amber reattempt. */
+  .morph-step-dot.revealed,
   .morph-step-dot.partial {
     border-color: #9a8a3c;
     color: #e6d685;
@@ -3945,6 +3956,7 @@
   }
   html[data-theme="light"] .morph-step-summary-row.morph-step-reattempted .morph-step-summary-pick { color: #8a6a1f; }
   html[data-theme="light"] .morph-step-undone-note { color: #8a6a1f; }
+  html[data-theme="light"] .morph-step-dot.revealed,
   html[data-theme="light"] .morph-step-dot.partial {
     border-color: #cdbd72;
     color: #7a6a16;
